@@ -12,6 +12,15 @@ public sealed class ReadSkillToolTests
 
     private static ToolContext Context() => new("c1", ChatMode.Workbench, TimeProvider.System, EmptyFileScope.Instance);
 
+    private static ToolContext Context(int contextWindowTokens) =>
+        new("c1", ChatMode.Workbench, TimeProvider.System, EmptyFileScope.Instance, ContextWindowTokens: contextWindowTokens);
+
+    /// <summary>分段參數：<c>part</c> 從 1 開始。</summary>
+    private static string JsonPart(string name, int part) => $$"""{"name":"{{name}}","part":{{part}}}""";
+
+    /// <summary>100 行、每行 100 字（含換行）的長內文，約 1 萬字，用來測分段；每行開頭的編號不同，段落之間不會互相包含。</summary>
+    private static string LongBody() => string.Join("\n", Enumerable.Range(0, 100).Select(i => $"{i:D3}" + new string('字', 96)));
+
     private static InMemorySkillStore Store() => new();
 
     private static ReadSkillTool Tool(ISkillStore store) => new(store);
@@ -45,6 +54,7 @@ public sealed class ReadSkillToolTests
 
         Assert.Equal("週報", tool.Preview(Json("週報"), Context()).Target);
         Assert.Equal("週報 · template.md", tool.Preview(Json("週報", "template.md"), Context()).Target);
+        Assert.Equal("週報 · 第 2 段", tool.Preview(JsonPart("週報", 2), Context()).Target);
     }
 
     // ---- 全文 ----
@@ -110,6 +120,88 @@ public sealed class ReadSkillToolTests
 
         Assert.False(result.IsError);
         Assert.Contains("<lumi_skill name=\"a&quot;b\">", result.Content);
+    }
+
+    [Fact]
+    public async Task LongBody_SmallWindow_ReturnsFirstPartWithHint()
+    {
+        var store = Store();
+        var body = LongBody();
+        store.Add(new SkillDraft("週報", "每週五", body));
+
+        var result = await Tool(store).ExecuteAsync(Json("週報"), Context(16_000), default);
+
+        var parts = SkillRules.SplitBody(body, SkillRules.ReadChunkChars(16_000));
+        Assert.True(parts.Count > 1);
+        Assert.False(result.IsError);
+        Assert.Contains($"<lumi_skill name=\"週報\" part=\"1/{parts.Count}\">", result.Content);
+        Assert.Contains(parts[0], result.Content);
+        Assert.Contains("part=2", result.Content);
+        Assert.Equal($"已讀取「週報」第 1／{parts.Count} 段", result.Summary);
+    }
+
+    [Fact]
+    public async Task LongBody_Part2_ReturnsSecondPart()
+    {
+        var store = Store();
+        var body = LongBody();
+        store.Add(new SkillDraft("週報", "每週五", body));
+        var parts = SkillRules.SplitBody(body, SkillRules.ReadChunkChars(16_000));
+
+        var result = await Tool(store).ExecuteAsync(JsonPart("週報", 2), Context(16_000), default);
+
+        Assert.False(result.IsError);
+        Assert.Contains($"part=\"2/{parts.Count}\"", result.Content);
+        Assert.Contains(parts[1], result.Content);
+        Assert.DoesNotContain(parts[0], result.Content);
+        Assert.Contains("讀下一段請用 part=3", result.Content);
+    }
+
+    [Fact]
+    public async Task LongBody_LastPart_SaysLast()
+    {
+        var store = Store();
+        var body = LongBody();
+        store.Add(new SkillDraft("週報", "每週五", body));
+        var parts = SkillRules.SplitBody(body, SkillRules.ReadChunkChars(16_000));
+
+        var result = await Tool(store).ExecuteAsync(JsonPart("週報", parts.Count), Context(16_000), default);
+
+        Assert.False(result.IsError);
+        Assert.Contains($"（這是最後一段，第 {parts.Count}／{parts.Count} 段。）", result.Content);
+        Assert.DoesNotContain("讀下一段", result.Content);
+        Assert.Equal($"已讀取「週報」第 {parts.Count}／{parts.Count} 段", result.Summary);
+    }
+
+    [Fact]
+    public async Task Part_OutOfRange_IsError()
+    {
+        var store = Store();
+        store.Add(new SkillDraft("週報", "每週五", LongBody()));
+        var tool = Tool(store);
+        var parts = SkillRules.SplitBody(LongBody(), SkillRules.ReadChunkChars(16_000));
+
+        var tooBig = await tool.ExecuteAsync(JsonPart("週報", parts.Count + 1), Context(16_000), default);
+        var zero = await tool.ExecuteAsync(JsonPart("週報", 0), Context(16_000), default);
+
+        Assert.True(tooBig.IsError);
+        Assert.Contains($"只有 {parts.Count} 段", tooBig.Content);
+        Assert.Equal("段數不正確", tooBig.Summary);
+        Assert.True(zero.IsError);
+    }
+
+    [Fact]
+    public async Task UnknownWindow_UsesDefaultChunk_ShortBodyIsOnePartAsBefore()
+    {
+        var store = Store();
+        var body = string.Join("\n", Enumerable.Range(0, 150).Select(_ => new string('字', 99)));
+        store.Add(new SkillDraft("週報", "每週五", body));
+
+        var result = await Tool(store).ExecuteAsync(Json("週報"), Context(0), default);
+
+        Assert.False(result.IsError);
+        Assert.Equal(Intro + "\n<lumi_skill name=\"週報\">\n" + body + "\n</lumi_skill>", result.Content);
+        Assert.Equal("已讀取「週報」", result.Summary);
     }
 
     // ---- 參考檔 ----

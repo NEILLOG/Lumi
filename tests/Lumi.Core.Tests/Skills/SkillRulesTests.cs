@@ -67,11 +67,51 @@ public sealed class SkillRulesTests
     }
 
     [Fact]
-    public void ValidateBody_LengthLimits()
+    public void ValidateBody_EmptyIsProblem_LongBodyIsValid()
     {
         Assert.NotNull(SkillRules.ValidateBody(""));
-        Assert.Null(SkillRules.ValidateBody(new string('步', SkillRules.MaxBodyLength)));
-        Assert.NotNull(SkillRules.ValidateBody(new string('步', SkillRules.MaxBodyLength + 1)));
+        Assert.Null(SkillRules.ValidateBody(new string('步', 30_000)));
+    }
+
+    [Fact]
+    public void ReadChunkChars_UsesQuarterOfWindow_WithFloorAndDefault()
+    {
+        Assert.Equal(20_000, SkillRules.ReadChunkChars(0));
+        Assert.Equal(4_000, SkillRules.ReadChunkChars(8_000));
+        Assert.Equal(50_000, SkillRules.ReadChunkChars(200_000));
+    }
+
+    [Fact]
+    public void SplitBody_ShortBody_ReturnsOnePart()
+    {
+        var parts = SkillRules.SplitBody("短的內文", 100);
+
+        Assert.Equal(new[] { "短的內文" }, parts);
+    }
+
+    [Fact]
+    public void SplitBody_SplitsAtLineBreaks_AndJoinsBackToTheOriginal()
+    {
+        var body = string.Concat(Enumerable.Range(0, 10).Select(_ => new string('字', 9) + "\n"));
+
+        var parts = SkillRules.SplitBody(body, 35);
+
+        Assert.True(parts.Count > 1);
+        Assert.All(parts, p => Assert.True(SkillRules.Length(p) <= 35));
+        Assert.All(parts.Take(parts.Count - 1), p => Assert.EndsWith("\n", p));
+        Assert.Equal(body, string.Concat(parts));
+    }
+
+    [Fact]
+    public void SplitBody_HardCutsVeryLongLine_AndJoinsBackToTheOriginal()
+    {
+        var body = new string('字', 100);
+
+        var parts = SkillRules.SplitBody(body, 30);
+
+        Assert.Equal(4, parts.Count);
+        Assert.All(parts, p => Assert.True(SkillRules.Length(p) <= 30));
+        Assert.Equal(body, string.Concat(parts));
     }
 
     [Fact]

@@ -7,7 +7,7 @@ namespace Lumi.Tools.Skills;
 public sealed record SaveSkillArgs(
     [property: Description("技能名稱（1～64 字，不能有 / \\ : * ? \" < > | 等符號）；和既有技能同名就是取代它")] string Name,
     [property: Description("什麼時候用這個技能，一兩句話，最多 1024 字")] string Description,
-    [property: Description("步驟全文：之後別的對話也能照做的通用流程，最多 20000 字")] string Instructions);
+    [property: Description("步驟全文：之後別的對話也能照做的通用流程")] string Instructions);
 
 /// <summary>
 /// 把一套做事方法存成技能（M29 5.6）。<c>Write</c>、只在工作台、<c>AlwaysAsk</c>、不能設「永遠允許」：技能會每次對話都被讀到，
