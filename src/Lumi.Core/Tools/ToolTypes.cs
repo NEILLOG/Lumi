@@ -98,7 +98,9 @@ public sealed record ToolImage(byte[] Data, string MediaType, string DisplayName
 
 /// <summary>執行工具時的環境。<see cref="Scope"/> 是這則對話的檔案範圍；檔案類工具只能經由它存取檔案系統。</summary>
 /// <param name="Progress">工具回報進度（顯示在卡片上，不存檔、不送給模型；M19 D12）。沒有畫面時是 null。</param>
-public sealed record ToolContext(string ConversationId, ChatMode Mode, TimeProvider Time, IFileScope Scope, IProgress<string>? Progress = null);
+/// <param name="ContextWindowTokens">這次請求的模型上下文上限（token）；0＝不知道。工具用來決定一次回多少內容（FX-18）。</param>
+public sealed record ToolContext(string ConversationId, ChatMode Mode, TimeProvider Time, IFileScope Scope,
+    IProgress<string>? Progress = null, int ContextWindowTokens = 0);
 
 public interface ITool
 {

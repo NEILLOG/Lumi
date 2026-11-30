@@ -408,7 +408,7 @@ public sealed class ConversationService
             var scope = _scopeFactory.Create(await _contextStore.GetAsync(conversationId, ct).ConfigureAwait(false));
             var memoryEnabled = _catalog.Current.Memory.Enabled;
             // 記憶工具也一律照送（同上：開關改變不能讓工具清單改變）；記憶關閉時執行會被擋下
-            var context = new ToolContext(conversationId, mode, _time, scope);
+            var context = new ToolContext(conversationId, mode, _time, scope, ContextWindowTokens: model.Model.ContextWindow);
 
             var history = await _store.GetMessagesAsync(conversationId, ct).ConfigureAwait(false);
             // 支線：由上而下（主線在前）每一層的訊息。主線套用它的整理狀態，支線本身沒有（4.3 第 1 點）

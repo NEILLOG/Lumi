@@ -38,10 +38,10 @@
   <data name="Workbench_Retry" xml:space="preserve"><value>重試</value></data>
   <data name="Workbench_UnexpectedError" xml:space="preserve"><value>發生未預期的錯誤，請再試一次。</value></data>
   <data name="Workbench_StatusFormat" xml:space="preserve"><value>輸入 {0} · 輸出 {1} · 回合 {2}</value></data>
-  <data name="ApiKey_Missing" xml:space="preserve"><value>尚未設定 Anthropic API 金鑰，請輸入後儲存。</value></data>
+  <data name="ApiKey_Missing" xml:space="preserve"><value>尚未設定這個連線的 API 金鑰，請輸入後儲存。</value></data>
   <data name="ApiKey_Invalid" xml:space="preserve"><value>金鑰無效，請重新輸入。</value></data>
   <data name="ApiKey_Unreadable" xml:space="preserve"><value>金鑰無法讀取，請重新輸入。</value></data>
-  <data name="ApiKey_Note" xml:space="preserve"><value>金鑰只存在這台電腦的系統安全儲存區（Windows DPAPI／macOS 鑰匙圈），不會寫進任何檔案。</value></data>
+  <data name="ApiKey_Note" xml:space="preserve"><value>金鑰用這台電腦的系統安全機制加密保存（Windows 是用你的登入帳號加密的檔案，macOS 是鑰匙圈），不會寫進資料庫或記錄檔。</value></data>
   <data name="Workbench_NoModel" xml:space="preserve"><value>未設定模型</value></data>
   <data name="Workbench_DismissNotice" xml:space="preserve"><value>知道了</value></data>
   <data name="Settings_Title" xml:space="preserve"><value>設定</value></data>
@@ -462,6 +462,7 @@
   <data name="History_Rename" xml:space="preserve"><value>改名</value></data>
   <data name="History_Delete" xml:space="preserve"><value>刪除</value></data>
   <data name="History_ItemMore" xml:space="preserve"><value>更多操作：改名、刪除</value></data>
+  <data name="History_HasContextNote" xml:space="preserve"><value>有研究本</value></data>
   <data name="History_RenameName" xml:space="preserve"><value>對話標題</value></data>
   <data name="History_DeleteConfirmFormat" xml:space="preserve"><value>要刪除「{0}」嗎？這則對話的訊息、加入的檔案清單與圖片附件會一併刪除，無法復原。</value></data>
   <data name="History_DeleteBlocked" xml:space="preserve"><value>回應中，暫時無法刪除</value></data>
@@ -609,6 +610,7 @@
   <data name="Mcp_SecretCancelReplace" xml:space="preserve"><value>取消更換</value></data>
   <data name="Mcp_SecretNameDuplicate" xml:space="preserve"><value>名稱重複</value></data>
   <data name="Mcp_Enabled" xml:space="preserve"><value>啟用</value></data>
+  <data name="Mcp_EnabledTip" xml:space="preserve"><value>關閉後這台伺服器不會連線，它的工具也不會提供給 Lumi。切換後立即生效。</value></data>
   <data name="Mcp_AlsoInSprite" xml:space="preserve"><value>也在小精靈使用</value></data>
   <data name="Mcp_Key" xml:space="preserve"><value>代號</value></data>
   <data name="Mcp_KeyHint" xml:space="preserve"><value>工具名稱會變成 mcp__代號__工具</value></data>
@@ -851,7 +853,7 @@
   <data name="Usage_Failed" xml:space="preserve"><value>連線失敗</value></data>
   <data name="Usage_Retry" xml:space="preserve"><value>重試</value></data>
   <data name="Usage_CostNote" xml:space="preserve"><value>金額是估算；實際費用由供應商計算，從你的帳號扣款。</value></data>
-  <data name="Usage_NearLimitNote" xml:space="preserve"><value>對話快超過模型上限，再聊下去較早的內容可能會被截掉。</value></data>
+  <data name="Usage_NearLimitNote" xml:space="preserve"><value>對話快超過模型上限，Lumi 會先自動整理較早的內容，細節可能變少；要保留完整的前文，可以開新對話。</value></data>
   <data name="Usage_NewConversation" xml:space="preserve"><value>開新對話</value></data>
   <data name="Usage_KeepGoing" xml:space="preserve"><value>繼續這則</value></data>
   <data name="Usage_RingTipFormat" xml:space="preserve"><value>上下文 {0} · 點一下看詳情</value></data>
@@ -955,6 +957,7 @@
   <data name="ImageGen_SizeLandscape" xml:space="preserve"><value>橫向 1536 x 1024</value></data>
   <data name="ImageGen_SizePortrait" xml:space="preserve"><value>直向 1024 x 1536</value></data>
   <data name="ImageGen_SummaryFormat" xml:space="preserve"><value>{0} · {1}</value></data>
+  <data name="ImageGen_NoCompatibleConnection" xml:space="preserve"><value>圖片生成需要「OpenAI 相容」格式的連線。請先到「AI 連線」新增一個。</value></data>
   <data name="Compact_InProgress" xml:space="preserve"><value>正在整理對話…</value></data>
   <data name="Compact_Divider" xml:space="preserve"><value>以上內容已整理成摘要</value></data>
   <data name="Compact_ShowSummary" xml:space="preserve"><value>查看摘要</value></data>
@@ -995,6 +998,7 @@
   <data name="UsagePage_Export" xml:space="preserve"><value>匯出明細（CSV）</value></data>
   <data name="UsagePage_ExportDoneFormat" xml:space="preserve"><value>已匯出到 {0}</value></data>
   <data name="UsagePage_ExportFailed" xml:space="preserve"><value>匯出失敗，請換個位置再試一次。</value></data>
+  <data name="UsagePage_UnmuteFailed" xml:space="preserve"><value>沒辦法重新開啟這個提示，請再試一次。</value></data>
   <data name="UsagePage_LoadFailed" xml:space="preserve"><value>讀不到這個月的用量，所以先不顯示金額。請稍後再打開這一頁試試。</value></data>
   <data name="UsagePage_BudgetSavedLoadFailed" xml:space="preserve"><value>預算已更新，但讀不到這個月的用量，所以先不顯示金額。請稍後再打開這一頁試試。</value></data>
   <data name="UsagePage_BudgetSaveFailed" xml:space="preserve"><value>預算沒有儲存成功，請再試一次。</value></data>
@@ -1095,7 +1099,7 @@
   <data name="Schedule_DisabledFormat" xml:space="preserve"><value>已停用「{0}」，到點不會執行，紀錄會保留。</value></data>
   <data name="Schedule_EnabledFormat" xml:space="preserve"><value>已重新啟用「{0}」。</value></data>
   <data name="Schedule_DeleteRunQuestion" xml:space="preserve"><value>要刪除這筆紀錄嗎？執行的內容會一併刪除，無法復原。</value></data>
-  <data name="Schedule_DeleteRunBlocked" xml:space="preserve"><value>執行中，暫時無法刪除</value></data>
+  <data name="Schedule_DeleteRunBlocked" xml:space="preserve"><value>執行中或等你確認，暫時無法刪除</value></data>
   <data name="Schedule_Status_Running" xml:space="preserve"><value>執行中</value></data>
   <data name="Schedule_Status_AwaitingApproval" xml:space="preserve"><value>待確認</value></data>
   <data name="Schedule_Status_Completed" xml:space="preserve"><value>完成</value></data>

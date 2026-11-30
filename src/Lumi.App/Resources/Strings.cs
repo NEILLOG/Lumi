@@ -148,6 +148,7 @@ public static class Strings
     public static string History_Rename => Get(nameof(History_Rename));
     public static string History_Delete => Get(nameof(History_Delete));
     public static string History_ItemMore => Get(nameof(History_ItemMore));
+    public static string History_HasContextNote => Get(nameof(History_HasContextNote));
     public static string History_RenameName => Get(nameof(History_RenameName));
     public static string History_DeleteConfirmFormat => Get(nameof(History_DeleteConfirmFormat));
     public static string History_DeleteBlocked => Get(nameof(History_DeleteBlocked));
@@ -600,6 +601,7 @@ public static class Strings
     public static string Mcp_SecretCancelReplace => Get(nameof(Mcp_SecretCancelReplace));
     public static string Mcp_SecretNameDuplicate => Get(nameof(Mcp_SecretNameDuplicate));
     public static string Mcp_Enabled => Get(nameof(Mcp_Enabled));
+    public static string Mcp_EnabledTip => Get(nameof(Mcp_EnabledTip));
     public static string Mcp_AlsoInSprite => Get(nameof(Mcp_AlsoInSprite));
     public static string Mcp_Key => Get(nameof(Mcp_Key));
     public static string Mcp_KeyHint => Get(nameof(Mcp_KeyHint));
@@ -947,6 +949,7 @@ public static class Strings
     public static string ImageGen_SizeLandscape => Get(nameof(ImageGen_SizeLandscape));
     public static string ImageGen_SizePortrait => Get(nameof(ImageGen_SizePortrait));
     public static string ImageGen_SummaryFormat => Get(nameof(ImageGen_SummaryFormat));
+    public static string ImageGen_NoCompatibleConnection => Get(nameof(ImageGen_NoCompatibleConnection));
     public static string Compact_InProgress => Get(nameof(Compact_InProgress));
     public static string Compact_Divider => Get(nameof(Compact_Divider));
     public static string Compact_ShowSummary => Get(nameof(Compact_ShowSummary));
@@ -987,6 +990,7 @@ public static class Strings
     public static string UsagePage_Export => Get(nameof(UsagePage_Export));
     public static string UsagePage_ExportDoneFormat => Get(nameof(UsagePage_ExportDoneFormat));
     public static string UsagePage_ExportFailed => Get(nameof(UsagePage_ExportFailed));
+    public static string UsagePage_UnmuteFailed => Get(nameof(UsagePage_UnmuteFailed));
     public static string UsagePage_LoadFailed => Get(nameof(UsagePage_LoadFailed));
     public static string UsagePage_BudgetSavedLoadFailed => Get(nameof(UsagePage_BudgetSavedLoadFailed));
     public static string UsagePage_BudgetSaveFailed => Get(nameof(UsagePage_BudgetSaveFailed));
