@@ -129,17 +129,15 @@ public sealed class FileSkillStoreTests : IDisposable
         Directory.CreateDirectory(Path.Combine(Folder, "沒有檔案"));
         WriteFile(Path.Combine(Folder, "沒描述", "SKILL.md"), "---\nname: 沒描述\n---\n步驟");
         WriteFile(Path.Combine(Folder, "名稱不合", "SKILL.md"), "---\nname: a/b\ndescription: d\n---\n步驟");
-        WriteFile(Path.Combine(Folder, "內文太長", "SKILL.md"), Md("內文太長", new string('步', SkillRules.MaxBodyLength + 1)));
-        WriteFile(Path.Combine(Folder, "太大", "SKILL.md"), Md("太大", new string('a', 110 * 1024)));
+        WriteFile(Path.Combine(Folder, "太大", "SKILL.md"), Md("太大", new string('a', (int)SkillRules.MaxFileBytes + 1024)));
 
         var list = await _store.ListAsync(default);
 
-        Assert.Equal(6, list.Count);
+        Assert.Equal(5, list.Count);
         Assert.Null(list.Single(s => s.Name == "好的").Problem);
         Assert.Contains("SKILL.md", list.Single(s => s.Name == "沒有檔案").Problem);
         Assert.NotNull(list.Single(s => s.Name == "沒描述").Problem);
         Assert.NotNull(list.Single(s => s.Name == "a/b").Problem);   // 名稱以 frontmatter 為準
-        Assert.NotNull(list.Single(s => s.Name == "內文太長").Problem);
         Assert.Contains("太大", list.Single(s => s.Name == "太大").Problem);
 
         var doc = await _store.GetAsync("沒描述", default);
@@ -202,7 +200,7 @@ public sealed class FileSkillStoreTests : IDisposable
         WriteFile(Path.Combine(dir, "notes.txt"), "筆記");
         WriteFile(Path.Combine(dir, "scripts", "run.md"), "腳本");
         WriteFile(Path.Combine(dir, "tool.exe"), "不認得");
-        WriteFile(Path.Combine(dir, "big.md"), new string('a', 110 * 1024));
+        WriteFile(Path.Combine(dir, "big.md"), new string('a', (int)SkillRules.MaxFileBytes + 1024));
         WriteFile(Path.Combine(dir, ".DS_Store"), "隱藏檔不算");
 
         var doc = await _store.GetAsync("週報", default);
@@ -552,13 +550,13 @@ public sealed class FileSkillStoreTests : IDisposable
     {
         var source = Path.Combine(_root, "很大");
         WriteSkill(source, "很大", "d", "步驟");
-        for (var i = 0; i < 21; i++)
+        for (var i = 0; i < 11; i++)
             WriteFile(Path.Combine(source, $"f{i:D2}.md"), new string('a', (int)SkillRules.MaxFileBytes));
 
         var preview = await _store.PreviewImportAsync(source, default);
 
         Assert.False(preview.CanInstall);
-        Assert.Contains("2 MB", preview.Problem);
+        Assert.Contains("10 MB", preview.Problem);
         Assert.Equal(0, StagingCount());
     }
 
@@ -566,7 +564,7 @@ public sealed class FileSkillStoreTests : IDisposable
     public async Task ImportFolder_SkillMdTooBig_IsAProblem()
     {
         var source = Path.Combine(_root, "太大");
-        WriteFile(Path.Combine(source, "SKILL.md"), Md("太大", new string('a', 110 * 1024)));
+        WriteFile(Path.Combine(source, "SKILL.md"), Md("太大", new string('a', (int)SkillRules.MaxFileBytes + 1024)));
 
         var preview = await _store.PreviewImportAsync(source, default);
 

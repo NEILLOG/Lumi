@@ -7,7 +7,8 @@ namespace Lumi.Tools.Skills;
 
 public sealed record ReadSkillArgs(
     [property: Description("技能名稱，和 system 技能清單裡的名稱相同（不分大小寫）")] string Name,
-    [property: Description("選填：技能附帶的參考檔相對路徑（清單列在讀完全文之後）。省略就是讀取技能全文")] string? File = null);
+    [property: Description("選填：技能附帶的參考檔相對路徑（清單列在讀完全文之後）。省略就是讀取技能全文")] string? File = null,
+    [property: Description("選填：技能很長、分段讀取時要讀第幾段（從 1 開始）。省略就是第 1 段")] int? Part = null);
 
 /// <summary>
 /// 讀取一個技能（M29 5.6）。唯讀、兩種模式都可用。技能是使用者自己安裝並看過全文的做事方法，所以結果照現有規則算進網址來源（D9），
@@ -30,7 +31,9 @@ public sealed class ReadSkillTool(ISkillStore skills) : ToolBase<ReadSkillArgs>
         if (name.Length == 0)
             return ToolPreview.None;
         var reference = Reference(args);
-        return new ToolPreview(reference is null ? name : $"{name} · {reference}", null);
+        if (reference is not null)
+            return new ToolPreview($"{name} · {reference}", null);
+        return new ToolPreview(args.Part is > 1 ? $"{name} · 第 {args.Part} 段" : name, null);
     }
 
     protected override async Task<ToolResult> InvokeAsync(ReadSkillArgs args, ToolContext context, CancellationToken ct)
@@ -52,7 +55,7 @@ public sealed class ReadSkillTool(ISkillStore skills) : ToolBase<ReadSkillArgs>
 
             var reference = Reference(args);
             if (reference is null)
-                return ReadBody(document);
+                return ReadBody(document, args.Part ?? 1, context.ContextWindowTokens);
             return await ReadReferenceAsync(document, reference, ct);
         }
         catch (OperationCanceledException)
@@ -73,21 +76,39 @@ public sealed class ReadSkillTool(ISkillStore skills) : ToolBase<ReadSkillArgs>
         return string.IsNullOrWhiteSpace(path) ? null : path.Trim();
     }
 
-    /// <summary>全文：開頭一行說明，接著是標籤包住的內文；有附帶檔案時在後面列出清單。</summary>
-    private static ToolResult ReadBody(SkillDocument document)
+    /// <summary>
+    /// 全文：開頭一行說明，接著是標籤包住的內文；有附帶檔案時在後面列出清單。
+    /// 內文依模型上下文分段（FX-18）：只有一段時輸出和沒有分段一樣；超過一段時標籤多 <c>part="k/N"</c>，並提示下一段的參數。
+    /// </summary>
+    private static ToolResult ReadBody(SkillDocument document, int part, int contextWindowTokens)
     {
         var name = document.Info.Name;
-        var text = new StringBuilder()
-            .AppendFormat(Intro, name).Append('\n')
-            .Append($"<lumi_skill name=\"{AttributeValue(name)}\">\n")
-            .Append(SkillRules.EscapeTags(document.Body)).Append("\n</lumi_skill>");
+        var parts = SkillRules.SplitBody(document.Body, SkillRules.ReadChunkChars(contextWindowTokens));
+        if (part < 1 || part > parts.Count)
+            return ToolResult.Error($"技能「{name}」只有 {parts.Count} 段，請用 part=1～{parts.Count}。", "段數不正確");
+
+        var text = new StringBuilder().AppendFormat(Intro, name).Append('\n');
+        if (parts.Count == 1)
+        {
+            text.Append($"<lumi_skill name=\"{AttributeValue(name)}\">\n")
+                .Append(SkillRules.EscapeTags(document.Body)).Append("\n</lumi_skill>");
+        }
+        else
+        {
+            text.Append($"<lumi_skill name=\"{AttributeValue(name)}\" part=\"{part}/{parts.Count}\">\n")
+                .Append(SkillRules.EscapeTags(parts[part - 1])).Append("\n</lumi_skill>")
+                .Append('\n').Append(part < parts.Count
+                    ? $"（這是第 {part}／{parts.Count} 段。讀下一段請用 part={part + 1} 再呼叫一次。）"
+                    : $"（這是最後一段，第 {parts.Count}／{parts.Count} 段。）");
+        }
         if (document.Files.Count > 0)
         {
             text.Append("\n\n附帶的參考檔（需要時用 file 參數讀取）：");
             foreach (var file in document.Files)
                 text.Append("\n- ").Append(file);
         }
-        return ToolResult.Ok(text.ToString(), $"已讀取「{name}」");
+        var summary = parts.Count == 1 ? $"已讀取「{name}」" : $"已讀取「{name}」第 {part}／{parts.Count} 段";
+        return ToolResult.Ok(text.ToString(), summary);
     }
 
     /// <summary>參考檔：只能是 <see cref="SkillDocument.Files"/> 裡的一項，內容包在同樣的標籤裡。</summary>
