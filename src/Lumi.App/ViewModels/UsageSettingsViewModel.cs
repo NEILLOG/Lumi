@@ -198,6 +198,13 @@ public sealed partial class UsageSettingsViewModel : ObservableObject
 
     public bool ShowHints => Hints.Count > 0;
 
+    /// <summary>重新開啟提示失敗時的說明（#42 遺留）；提示維持靜音。</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasHintError))]
+    private string? _hintError;
+
+    public bool HasHintError => HintError is not null;
+
     // ===== 匯出 =====
 
     /// <summary>匯出結果或失敗說明；還沒匯出時為 null。</summary>
@@ -424,8 +431,19 @@ public sealed partial class UsageSettingsViewModel : ObservableObject
     {
         if (rule is null)
             return;
+        HintError = null;
         var usage = _catalog.Current.Usage;
-        await _catalog.SetUsageAsync(usage with { MutedHints = usage.Muted.Where(r => r != rule).ToList() });
+        try
+        {
+            await _catalog.SetUsageAsync(usage with { MutedHints = usage.Muted.Where(r => r != rule).ToList() });
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            // 存檔失敗：提示維持靜音，錯誤顯示在提示區，程式照常執行
+            _logger.LogError(ex, "重新開啟用量提示失敗");
+            HintError = Strings.UsagePage_UnmuteFailed;
+            return;
+        }
         var item = Hints.FirstOrDefault(h => h.Rule == rule);
         if (item is not null)
             item.IsMuted = false;

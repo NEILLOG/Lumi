@@ -1,5 +1,6 @@
 using Lumi.Core.Chat;
 using Lumi.Core.Images;
+using Lumi.Core.Models;
 using Lumi.Core.Tools;
 using Lumi.Tools.Images;
 using Lumi.Tools.Tests.Files;
@@ -56,6 +57,23 @@ public sealed class GenerateImageToolTests : IDisposable
         var result = await Run(catalog, new { prompt = "一隻貓" });
 
         Assert.True(result.IsError);
+        Assert.Empty(_generator.Generations);
+    }
+
+    [Fact]
+    public async Task AnthropicConnection_ReturnsFormatError_WithoutCallingApi()
+    {
+        var catalog = ConfiguredCatalog();
+        catalog.Current = catalog.Current with
+        {
+            Connections = [catalog.Current.Connections[0] with { Format = ProviderFormat.Anthropic }],
+        };
+
+        var result = await Run(catalog, new { prompt = "一隻貓" });
+
+        Assert.True(result.IsError);
+        Assert.Equal("連線格式不支援", result.Summary);
+        Assert.Contains("Anthropic", result.Content);
         Assert.Empty(_generator.Generations);
     }
 

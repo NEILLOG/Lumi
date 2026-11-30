@@ -79,20 +79,24 @@ public partial class GeneralViewModel : ObservableObject
         _showModelName = catalog.Current.Display.ShowModelName;
         catalog.Changed += (_, settings) => dispatcher.Post(() =>
         {
-            _selectedTheme = ThemeOption.All.First(o => o.Preference == settings.Theme);
-            OnPropertyChanged(nameof(SelectedTheme));
+            // 淺色／深色的寫入還沒結束時不動選取，理由同下面的主題色（#13）
+            if (Volatile.Read(ref _themeWritesInFlight) == 0)
+            {
+                _selectedTheme = ThemeOption.All.First(o => o.Preference == settings.Theme);
+                OnPropertyChanged(nameof(SelectedTheme));
+            }
             // 自己的寫入還沒結束時不動選取：事件帶的是寫入當下的快照，快速切換時晚到的舊事件會蓋掉剛選的新值
             if (Volatile.Read(ref _paletteWritesInFlight) == 0)
             {
                 _selectedPalette = PaletteOption.All.First(o => o.Id == ThemePalettes.Normalize(settings.ThemeId));
                 OnPropertyChanged(nameof(SelectedPalette));
             }
-            if (settings.Display.ShowTokenUsage != _showTokenUsage)
+            if (settings.Display.ShowTokenUsage != _showTokenUsage && Volatile.Read(ref _tokenUsageWritesInFlight) == 0)
             {
                 _showTokenUsage = settings.Display.ShowTokenUsage;
                 OnPropertyChanged(nameof(ShowTokenUsage));
             }
-            if (settings.Display.ShowModelName != _showModelName)
+            if (settings.Display.ShowModelName != _showModelName && Volatile.Read(ref _modelNameWritesInFlight) == 0)
             {
                 _showModelName = settings.Display.ShowModelName;
                 OnPropertyChanged(nameof(ShowModelName));
@@ -184,6 +188,15 @@ public partial class GeneralViewModel : ObservableObject
     /// <summary>還沒寫完的主題色寫入數。</summary>
     private int _paletteWritesInFlight;
 
+    /// <summary>還沒寫完的淺色／深色寫入數（#13：快速切換時晚到的舊事件不能跳回舊值）。</summary>
+    private int _themeWritesInFlight;
+
+    /// <summary>還沒寫完的「顯示 token 用量」寫入數。</summary>
+    private int _tokenUsageWritesInFlight;
+
+    /// <summary>還沒寫完的「顯示模型名稱」寫入數。</summary>
+    private int _modelNameWritesInFlight;
+
     public PaletteOption SelectedPalette
     {
         get => _selectedPalette;
@@ -239,6 +252,7 @@ public partial class GeneralViewModel : ObservableObject
     public async Task ApplyShowTokenUsageAsync(bool show)
     {
         Error = null;
+        Interlocked.Increment(ref _tokenUsageWritesInFlight);
         try
         {
             await _catalog.SetShowTokenUsageAsync(show);
@@ -248,6 +262,15 @@ public partial class GeneralViewModel : ObservableObject
             Error = ex is InvalidOperationException ? ex.Message : Strings.Settings_SaveFailed;
             _showTokenUsage = _catalog.Current.Display.ShowTokenUsage;
             OnPropertyChanged(nameof(ShowTokenUsage));
+        }
+        finally
+        {
+            // 最後一筆寫入結束時，用設定目前的值對齊（理由同 ApplyAsync）
+            if (Interlocked.Decrement(ref _tokenUsageWritesInFlight) == 0 && _showTokenUsage != _catalog.Current.Display.ShowTokenUsage)
+            {
+                _showTokenUsage = _catalog.Current.Display.ShowTokenUsage;
+                OnPropertyChanged(nameof(ShowTokenUsage));
+            }
         }
     }
 
@@ -270,6 +293,7 @@ public partial class GeneralViewModel : ObservableObject
     public async Task ApplyShowModelNameAsync(bool show)
     {
         Error = null;
+        Interlocked.Increment(ref _modelNameWritesInFlight);
         try
         {
             await _catalog.SetShowModelNameAsync(show);
@@ -279,6 +303,15 @@ public partial class GeneralViewModel : ObservableObject
             Error = ex is InvalidOperationException ? ex.Message : Strings.Settings_SaveFailed;
             _showModelName = _catalog.Current.Display.ShowModelName;
             OnPropertyChanged(nameof(ShowModelName));
+        }
+        finally
+        {
+            // 最後一筆寫入結束時，用設定目前的值對齊（理由同 ApplyAsync）
+            if (Interlocked.Decrement(ref _modelNameWritesInFlight) == 0 && _showModelName != _catalog.Current.Display.ShowModelName)
+            {
+                _showModelName = _catalog.Current.Display.ShowModelName;
+                OnPropertyChanged(nameof(ShowModelName));
+            }
         }
     }
 
@@ -298,6 +331,7 @@ public partial class GeneralViewModel : ObservableObject
     public async Task ApplyAsync(ThemePreference preference)
     {
         Error = null;
+        Interlocked.Increment(ref _themeWritesInFlight);
         try
         {
             await _catalog.SetThemeAsync(preference);
@@ -307,6 +341,15 @@ public partial class GeneralViewModel : ObservableObject
             Error = ex is InvalidOperationException ? ex.Message : Strings.Settings_SaveFailed;
             _selectedTheme = ThemeOption.All.First(o => o.Preference == _catalog.Current.Theme);
             OnPropertyChanged(nameof(SelectedTheme));
+        }
+        finally
+        {
+            // 最後一筆寫入結束時，用設定目前的值對齊選取（寫入期間忽略了 Changed 事件；直接呼叫 ApplyAsync 時也要更新選取）
+            if (Interlocked.Decrement(ref _themeWritesInFlight) == 0 && _selectedTheme.Preference != _catalog.Current.Theme)
+            {
+                _selectedTheme = ThemeOption.All.First(o => o.Preference == _catalog.Current.Theme);
+                OnPropertyChanged(nameof(SelectedTheme));
+            }
         }
     }
 }
