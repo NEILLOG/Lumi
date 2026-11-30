@@ -47,7 +47,7 @@ public sealed class ConversationSearchToolTests : IDisposable
         var result = await Tool().ExecuteAsync("""{"query":"內容"}""", Context("current"), default);
 
         Assert.False(result.IsError);
-        Assert.Equal("來源：對話；日期：2026-10-22；標題：之前的對話\n之前說過的內容\n---", result.Content);
+        Assert.Equal("來源：對話；日期：2026-10-22；標題：之前的對話\nid=older\n之前說過的內容\n---", result.Content);
         Assert.Equal("找到 1 筆", result.Summary);
     }
 
@@ -103,7 +103,7 @@ public sealed class ConversationSearchToolTests : IDisposable
 
         var result = await Tool().ExecuteAsync("""{"query":"標題"}""", Context(), default);
 
-        Assert.Equal("來源：對話；日期：2026-10-23；標題：只有標題符合\n（只有標題符合，沒有內容片段）\n---", result.Content);
+        Assert.Equal("來源：對話；日期：2026-10-23；標題：只有標題符合\nid=a\n（只有標題符合，沒有內容片段）\n---", result.Content);
     }
 
     [Fact]
@@ -113,7 +113,7 @@ public sealed class ConversationSearchToolTests : IDisposable
 
         var result = await Tool().ExecuteAsync("""{"query":"長"}""", Context(), default);
 
-        var body = result.Content.Split('\n')[1];
+        var body = result.Content.Split('\n')[2];   // 第 1 行是標題、第 2 行是 id=…
         Assert.Equal(new string('長', 1000) + "…", body);
     }
 
@@ -187,7 +187,7 @@ public sealed class ConversationSearchToolTests : IDisposable
         var result = await Tool(notes: new FailingNoteStore("失敗")).ExecuteAsync("""{"query":"還在"}""", Context(), default);
 
         Assert.False(result.IsError);
-        Assert.Equal("來源：對話；日期：2026-10-22；標題：對話還在\n還在\n---", result.Content);
+        Assert.Equal("來源：對話；日期：2026-10-22；標題：對話還在\nid=a\n還在\n---", result.Content);
     }
 
     [Fact]
@@ -199,6 +199,27 @@ public sealed class ConversationSearchToolTests : IDisposable
 
         Assert.True(result.IsError);
         Assert.Equal("無法搜尋對話與筆記。", result.Content);
+    }
+
+    [Fact]
+    public async Task ConversationResult_IncludesId()
+    {
+        _conversations.Hits.Add(Hit("conv-42", "有代號", Now.AddDays(-1), "代號內容"));
+
+        var result = await Tool().ExecuteAsync("""{"query":"代號"}""", Context(), default);
+
+        Assert.Equal("來源：對話；日期：2026-10-22；標題：有代號\nid=conv-42\n代號內容\n---", result.Content);
+    }
+
+    [Fact]
+    public async Task NoteResult_HasNoId()
+    {
+        await _notes.AppendAsync(new DateOnly(2026, 10, 20), new TimeOnly(9, 30), null, "筆記沒有代號", default);
+
+        var result = await Tool().ExecuteAsync("""{"query":"沒有代號"}""", Context(), default);
+
+        Assert.Equal("來源：筆記；日期：2026-10-20；標題：09:30\n筆記沒有代號\n---", result.Content);
+        Assert.DoesNotContain("id=", result.Content);
     }
 
     [Fact]

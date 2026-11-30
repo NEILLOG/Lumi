@@ -78,7 +78,9 @@ public sealed class SqliteConversationStore : IConversationStore, IConversationC
             ? ""
             : "AND (c.updated_at < $beforeUpdated OR (c.updated_at = $beforeUpdated AND c.id < $beforeId))";
         command.CommandText = $"""
-            SELECT c.id, c.title, c.created_at, c.updated_at, c.kind FROM conversations c
+            SELECT c.id, c.title, c.created_at, c.updated_at, c.kind,
+              EXISTS (SELECT 1 FROM context_notes n WHERE n.conversation_id = c.id) AS has_note
+            FROM conversations c
             WHERE c.kind = 'chat' AND EXISTS (SELECT 1 FROM messages m WHERE m.conversation_id = c.id)
             {cursor}
             ORDER BY c.updated_at DESC, c.id DESC LIMIT $limit;
@@ -93,7 +95,7 @@ public sealed class SqliteConversationStore : IConversationStore, IConversationC
         var list = new List<Conversation>();
         await using var reader = await command.ExecuteReaderAsync(ct).ConfigureAwait(false);
         while (await reader.ReadAsync(ct).ConfigureAwait(false))
-            list.Add(ReadConversation(reader));
+            list.Add(ReadConversation(reader) with { HasContextNote = reader.GetInt64(5) != 0 });
         return list;
     }
 
@@ -122,7 +124,8 @@ public sealed class SqliteConversationStore : IConversationStore, IConversationC
             SELECT c.id, c.title, c.created_at, c.updated_at, c.kind,
               (SELECT m.search_text FROM messages m
                WHERE m.conversation_id = c.id AND m.search_text LIKE $pattern ESCAPE '\'
-               ORDER BY m.seq LIMIT 1) AS hit
+               ORDER BY m.seq LIMIT 1) AS hit,
+              EXISTS (SELECT 1 FROM context_notes n WHERE n.conversation_id = c.id) AS has_note
             FROM conversations c
             WHERE c.kind = 'chat'
               AND EXISTS (SELECT 1 FROM messages m WHERE m.conversation_id = c.id)
@@ -137,7 +140,7 @@ public sealed class SqliteConversationStore : IConversationStore, IConversationC
         await using var reader = await command.ExecuteReaderAsync(ct).ConfigureAwait(false);
         while (await reader.ReadAsync(ct).ConfigureAwait(false))
         {
-            var conversation = ReadConversation(reader);
+            var conversation = ReadConversation(reader) with { HasContextNote = reader.GetInt64(6) != 0 };
             var snippet = reader.IsDBNull(5) ? string.Empty : SearchSnippet.Create(reader.GetString(5), text);
             hits.Add(new ConversationSearchHit(conversation, snippet));
         }

@@ -64,10 +64,10 @@ internal sealed class StaticListStore : IConversationStore
 
     public List<string> SearchedQueries { get; } = [];
 
-    public void Add(string id, string title, DateTimeOffset updatedAt)
+    public void Add(string id, string title, DateTimeOffset updatedAt, bool hasContextNote = false)
     {
         lock (_lock)
-            _items.Add(new Conversation(id, title, updatedAt, updatedAt));
+            _items.Add(new Conversation(id, title, updatedAt, updatedAt) { HasContextNote = hasContextNote });
     }
 
     public IReadOnlyList<Conversation> All()

@@ -592,7 +592,15 @@ public partial class HistoryViewModel : ObservableObject
             DeleteBlocked = _host.IsResponding,
             TitleMaxLength = _options.TitleMaxLength,
             IsSprite = IsSpriteId(conversation.Id),
+            HasContextNote = conversation.HasContextNote,
         });
+    }
+
+    /// <summary>某則對話剛建立研究本（FT-11）：清單裡有這一列就標上圖示，不重新載入。</summary>
+    public void MarkHasContextNote(string conversationId)
+    {
+        foreach (var item in Items.Where(i => i.Id == conversationId))
+            item.HasContextNote = true;
     }
 
     private void RebuildGroups()
