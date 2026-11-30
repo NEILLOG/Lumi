@@ -404,6 +404,66 @@ public sealed class McpServersViewModelTests
     }
 
     [Fact]
+    public async Task ToggleEnabled_SavedServer_SavesImmediately()
+    {
+        var catalog = new McpCatalogSpy(Stdio("s1", "github", "GitHub"));
+        var vm = Create(catalog: catalog);
+        await vm.SelectAsync(Assert.Single(vm.Items));
+
+        vm.Enabled = false;
+
+        Assert.False(catalog.Current.McpServers.Single().Enabled);
+        Assert.Single(catalog.Saves);
+        Assert.Null(catalog.Saves[0].Secrets);   // 開關不碰祕密
+        Assert.False(vm.IsDirty);
+    }
+
+    [Fact]
+    public async Task ToggleEnabled_KeepsOtherUnsavedEdits()
+    {
+        var catalog = new McpCatalogSpy(Stdio("s1", "github", "GitHub"));
+        var vm = Create(catalog: catalog);
+        await vm.SelectAsync(Assert.Single(vm.Items));
+        vm.Name = "GitHub 2";
+
+        vm.Enabled = false;
+
+        Assert.Equal("GitHub", catalog.Current.McpServers.Single().Name);   // 還沒儲存的名稱不會被寫入
+        Assert.False(catalog.Current.McpServers.Single().Enabled);
+        Assert.Equal("GitHub 2", vm.Name);
+        Assert.True(vm.IsDirty);
+    }
+
+    [Fact]
+    public async Task ToggleEnabled_NewServer_DoesNotSave()
+    {
+        var catalog = new McpCatalogSpy();
+        var vm = Create(catalog: catalog);
+        await NewStdioAsync(vm, "Draft");
+
+        vm.Enabled = false;
+
+        Assert.Empty(catalog.Saves);
+        Assert.False(vm.Enabled);
+        Assert.True(vm.IsNew);
+        Assert.True(vm.IsDirty);   // 新增中的伺服器要按儲存才寫入，所以仍算未儲存的變更
+    }
+
+    [Fact]
+    public async Task ToggleEnabled_SaveFails_Reverts()
+    {
+        var catalog = new McpCatalogSpy(Stdio("s1", "github", "GitHub")) { FailSaveFor = _ => true };
+        var vm = Create(catalog: catalog);
+        await vm.SelectAsync(Assert.Single(vm.Items));
+
+        vm.Enabled = false;
+
+        Assert.True(vm.Enabled);
+        Assert.Equal("測試用的寫入失敗", vm.SaveError);
+        Assert.Empty(catalog.Saves);
+    }
+
+    [Fact]
     public void ServerWithCachedTools_ShowsTheSize_ComputedTheSameWayAsTheConversation()
     {
         var source = new McpToolListSource();

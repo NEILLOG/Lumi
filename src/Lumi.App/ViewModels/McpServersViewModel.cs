@@ -585,6 +585,55 @@ public partial class McpServersViewModel : ObservableObject
             _keyEdited = true;
     }
 
+    partial void OnEnabledChanged(bool value)
+    {
+        // 新增中的伺服器只改表單的值，按儲存才寫入；已儲存的伺服器切換就立即寫入（D5）
+        if (_loading || IsNew || _stored is null)
+            return;
+        _ = ApplyEnabledAsync(value);
+    }
+
+    /// <summary>
+    /// 已儲存的伺服器切換「啟用」：只把目錄裡這一筆的 <c>Enabled</c> 寫回，表單其他還沒儲存的修改保留。
+    /// 失敗時把開關改回原值（不觸發再次寫入），錯誤顯示在表單上方。
+    /// </summary>
+    private async Task ApplyEnabledAsync(bool value)
+    {
+        var id = _editingId!;
+        var stored = _catalog.Current.McpServers.FirstOrDefault(s => s.Id == id);
+        if (stored is null)
+            return;
+
+        var saved = await RunCatalogAsync(() => _catalog.SaveMcpServerAsync(stored with { Enabled = value }, null));
+        if (!saved)
+        {
+            // 寫入期間已經換到別台伺服器：不動表單
+            if (_editingId != id)
+                return;
+            // 用目錄目前的值還原（快速連續切換時，不會用舊的快照蓋掉後一次已經成功的切換）
+            _loading = true;
+            try
+            {
+                Enabled = _catalog.Current.McpServers.FirstOrDefault(s => s.Id == id)?.Enabled ?? stored.Enabled;
+            }
+            finally
+            {
+                _loading = false;
+            }
+            return;
+        }
+
+        // 寫入期間已經換到別台伺服器：清單照樣更新，表單的基準不動
+        if (_editingId != id)
+        {
+            RefreshItems();
+            return;
+        }
+        // 採用目錄裡最新的版本（之後的儲存與刪除都以它為準），不重建表單
+        _stored = _catalog.Current.McpServers.FirstOrDefault(s => s.Id == id) ?? stored with { Enabled = value };
+        RefreshItems();
+    }
+
     private void OnFormChanged()
     {
         ClearTestResult();
@@ -717,7 +766,8 @@ public partial class McpServersViewModel : ObservableObject
         var parts = new List<string?>
         {
             _editingId, Name, IsStdio ? "1" : "0", Command, ArgsText, WorkingDirectory, Url, Key, TimeoutText,
-            Enabled ? "1" : "0", AlsoInSprite ? "1" : "0",
+            // 已儲存的伺服器的「啟用」切換就立即寫入，不算未儲存的變更；新增中的伺服器要按儲存才寫入，所以仍然計入
+            IsNew && Enabled ? "1" : "0", AlsoInSprite ? "1" : "0",
         };
         foreach (var row in EnvRows)
             parts.Add($"e|{row.Name}|{row.Value}|{row.IsSaved}|{row.IsReplacing}");
