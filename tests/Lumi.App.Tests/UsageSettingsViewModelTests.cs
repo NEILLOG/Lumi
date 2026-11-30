@@ -518,6 +518,26 @@ public class UsageSettingsViewModelTests
     }
 
     [Fact]
+    public async Task UnmuteHint_SaveFails_ShowsErrorAndStaysMuted()
+    {
+        var rig = new Rig();
+        var a = await rig.Conversations.CreateAsync("對話 A");
+        rig.Hints.Entries.Add(UsageSamples.Hint(UsageHintIds.LongConversation, a.Id, UsageSamples.Day(20)));
+        rig.SetMuted(UsageHintIds.LongConversation);
+        await rig.Vm.LoadAsync();
+        var item = Assert.Single(rig.Vm.Hints);
+        rig.Catalog.UsageSaveThrows = new IOException("磁碟已滿");
+
+        // 存檔失敗不丟出例外（程式不能結束）
+        await rig.Vm.UnmuteHintCommand.ExecuteAsync(UsageHintIds.LongConversation);
+
+        Assert.True(rig.Vm.HasHintError);
+        Assert.Equal(Strings.UsagePage_UnmuteFailed, rig.Vm.HintError);
+        Assert.True(item.IsMuted);   // 提示維持靜音
+        Assert.Contains(UsageHintIds.LongConversation, rig.Catalog.Current.Usage.Muted);
+    }
+
+    [Fact]
     public async Task ToggleHint_ExpandsOnlyWhenThereAreConversations()
     {
         var rig = new Rig();

@@ -238,6 +238,8 @@
               </ItemsControl.ItemTemplate>
             </ItemsControl>
           </Border>
+          <!-- 重新開啟提示失敗（#42 遺留）：提示維持靜音，錯誤寫在這裡 -->
+          <TextBlock Classes="error" Text="{Binding HintError}" IsVisible="{Binding HasHintError}" TextWrapping="Wrap" />
         </StackPanel>
 
         <!-- ===== 5. 頁尾：說明、單價設定、匯出 ===== -->

@@ -322,8 +322,10 @@ public sealed class AiSettingsViewModelTests
     public async Task SavingImageGeneration_UpdatesTheRowSummary()
     {
         using var host = new SettingsHost();
+        // 圖片生成只列 OpenAI 相容的連線（#36②）
+        var connection = new ConnectionSettings("img-gw", "圖片閘道", ProviderFormat.OpenAICompatible, "https://gateway.example/v1");
+        await host.Catalog.SaveConnectionAsync(connection, null);
         var ai = host.Settings.AiSettings;
-        var connection = host.Catalog.Current.Connections[0];
         var image = ai.Items.OfType<AiImageGenerationItem>().Single();
         await ai.SelectAsync(image);
 
@@ -386,7 +388,10 @@ public sealed class AiSettingsViewModelTests
     {
         using var host = new SettingsHost();
         var ai = host.Settings.AiSettings;
-        await host.Catalog.SetImageGenerationAsync(new ImageGenerationSettings(host.Catalog.Current.Connections[0].Id, "gpt-image-1"));
+        // 圖片生成只列 OpenAI 相容的連線（#36②）
+        var compatible = new ConnectionSettings("img-gw", "圖片閘道", ProviderFormat.OpenAICompatible, "https://gateway.example/v1");
+        await host.Catalog.SaveConnectionAsync(compatible, null);
+        await host.Catalog.SetImageGenerationAsync(new ImageGenerationSettings(compatible.Id, "gpt-image-1"));
         host.Tester.Result = ConnectionTestResult.Ok(["gpt-image-1", "dall-e-3"]);
 
         await ai.SelectAsync(ai.Items.OfType<AiImageGenerationItem>().Single());

@@ -8,6 +8,16 @@ namespace Lumi.App.Tests;
 /// <summary>M22 22G：「圖片生成」表單的存檔、取消、尺寸選項與摘要。</summary>
 public sealed class ImageGenerationViewModelTests
 {
+    /// <summary>
+    /// 圖片生成只列 OpenAI 相容格式的連線（#36②）；<see cref="SettingsHost"/> 預設只有 Anthropic 連線，測試先加一個。
+    /// </summary>
+    private static async Task<ConnectionSettings> AddCompatibleConnectionAsync(SettingsHost host)
+    {
+        var connection = new ConnectionSettings("img-gw", "圖片閘道", ProviderFormat.OpenAICompatible, "https://gateway.example/v1");
+        await host.Catalog.SaveConnectionAsync(connection, null);
+        return connection;
+    }
+
     [Fact]
     public void SizeOptions_MatchTheSupportedSizes_InOrder()
     {
@@ -21,7 +31,7 @@ public sealed class ImageGenerationViewModelTests
     public async Task Open_LoadsTheSavedSettings_AndSizeDefaultsWhenMissing()
     {
         using var host = new SettingsHost();
-        var connection = host.Catalog.Current.Connections[0];
+        var connection = await AddCompatibleConnectionAsync(host);
         await host.Catalog.SetImageGenerationAsync(new ImageGenerationSettings(connection.Id, "gpt-image-1", "1536x1024"));
         var vm = host.ImageGeneration;
 
@@ -39,7 +49,7 @@ public sealed class ImageGenerationViewModelTests
     public async Task Cancel_RevertsTheDraftToTheSavedValues()
     {
         using var host = new SettingsHost();
-        var connection = host.Catalog.Current.Connections[0];
+        var connection = await AddCompatibleConnectionAsync(host);
         await host.Catalog.SetImageGenerationAsync(new ImageGenerationSettings(connection.Id, "gpt-image-1"));
         var vm = host.ImageGeneration;
         await vm.OpenAsync();
@@ -60,7 +70,7 @@ public sealed class ImageGenerationViewModelTests
     public async Task EndpointWithoutAModelList_DoesNotMarkTheConnectionFailed_AndTheTypedIdStillSaves()
     {
         using var host = new SettingsHost();
-        var connection = host.Catalog.Current.Connections[0];
+        var connection = await AddCompatibleConnectionAsync(host);
         host.Tester.Result = ConnectionTestResult.Fail(new Lumi.Core.Chat.ChatFailure(Lumi.Core.Chat.ChatFailureKind.ModelNotFound, "找不到模型清單", false));
         var vm = host.ImageGeneration;
         await vm.OpenAsync();
@@ -82,6 +92,7 @@ public sealed class ImageGenerationViewModelTests
     public async Task Save_IsOffWhileTheModelIdIsBlank_AndNeedsAConnection()
     {
         using var host = new SettingsHost();
+        await AddCompatibleConnectionAsync(host);   // 圖片生成只列 OpenAI 相容的連線（#36②）
         var vm = host.ImageGeneration;
         await vm.OpenAsync();
         Assert.False(vm.CanSave);   // 還沒有連線
@@ -104,7 +115,7 @@ public sealed class ImageGenerationViewModelTests
     public async Task Summary_ReadsConnectionAndModel_ThenNotConfigured_WhenTheConnectionIsGone()
     {
         using var host = new SettingsHost();
-        var connection = host.Catalog.Current.Connections[0];
+        var connection = await AddCompatibleConnectionAsync(host);
         Assert.Equal(Strings.ImageGen_NotConfigured, host.ImageGeneration.Summary);
 
         await host.Catalog.SetImageGenerationAsync(new ImageGenerationSettings(connection.Id, "gpt-image-1"));
@@ -113,5 +124,32 @@ public sealed class ImageGenerationViewModelTests
         await host.Catalog.DeleteConnectionAsync(connection.Id);
         Assert.Equal(Strings.ImageGen_NotConfigured, host.ImageGeneration.Summary);
         Assert.Null(host.Catalog.Current.ImageGeneration.ConnectionId);
+    }
+
+    [Fact]
+    public async Task Connections_OnlyOpenAICompatible()
+    {
+        using var host = new SettingsHost();
+        var anthropic = host.Catalog.Current.Connections.Single(c => c.Format == ProviderFormat.Anthropic);
+        var compatible = await AddCompatibleConnectionAsync(host);
+
+        var vm = host.ImageGeneration;
+        await vm.OpenAsync();
+
+        Assert.Equal([compatible.Id], vm.Connections.Select(c => c.Id).ToList());
+        Assert.DoesNotContain(vm.Connections, c => c.Id == anthropic.Id);
+    }
+
+    [Fact]
+    public async Task NoCompatibleConnection_ShowsNote()
+    {
+        using var host = new SettingsHost();
+        var vm = host.ImageGeneration;
+        await vm.OpenAsync();
+        Assert.True(vm.HasNoCompatibleConnection);   // 預設只有 Anthropic 連線
+
+        await AddCompatibleConnectionAsync(host);
+
+        Assert.False(vm.HasNoCompatibleConnection);
     }
 }

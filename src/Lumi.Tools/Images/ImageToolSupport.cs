@@ -15,6 +15,8 @@ internal static class ImageToolSupport
 
     private const string NotConfiguredMessage = "還沒有設定圖片生成。請使用者到「設定 › AI 連線 › 圖片生成」選連線與模型後，再請求一次。";
     private const string SizeMessage = "尺寸只能是 1024x1024、1536x1024 或 1024x1536。";
+    private const string AnthropicFormatMessage =
+        "目前設定的圖片生成連線是 Anthropic 格式，不能產生圖片。請使用者到「設定 › AI 連線 › 圖片生成」換成 OpenAI 相容格式的連線。";
 
     private static readonly string[] AcceptedMediaTypes = ["image/png", "image/jpeg", "image/webp"];
 
@@ -28,6 +30,15 @@ internal static class ImageToolSupport
             connection = null!;
             modelId = "";
             error = ToolResult.Error(NotConfiguredMessage, "尚未設定");
+            return false;
+        }
+
+        // 圖片生成只支援 OpenAI 相容格式（#36②）：這裡直接擋下，不呼叫 API
+        if (found.Format != ProviderFormat.OpenAICompatible)
+        {
+            connection = null!;
+            modelId = "";
+            error = ToolResult.Error(AnthropicFormatMessage, "連線格式不支援");
             return false;
         }
 
