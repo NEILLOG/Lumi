@@ -263,8 +263,9 @@ public sealed class MarkdownRenderer
     /// <summary>
     /// 複製鈕（md-copy）：程式碼區塊標頭與表格上方共用。按下後執行 <paramref name="copy"/>，短暫變成打勾圖示加「已複製」。
     /// <paramref name="caption"/> 是按鈕上的文字（預設「複製」），<paramref name="tooltip"/> 是提示與無障礙名稱（預設同文字）。
+    /// <paramref name="classes"/> 是按鈕的樣式 class；null 時用 <c>md-copy</c>（程式碼區塊與流程圖），表格改用共用的 <c>tertiary small</c>（D4）。
     /// </summary>
-    private Button CreateCopyButton(Func<Task> copy, string? caption = null, string? tooltip = null)
+    private Button CreateCopyButton(Func<Task> copy, string? caption = null, string? tooltip = null, string[]? classes = null)
     {
         caption ??= Strings.Workbench_Copy;
         tooltip ??= caption;
@@ -274,11 +275,15 @@ public sealed class MarkdownRenderer
         var label = new TextBlock { Text = caption, VerticalAlignment = VerticalAlignment.Center };
         var button = new Button
         {
-            Classes = { "md-copy" },
             HorizontalAlignment = HorizontalAlignment.Right,
             VerticalAlignment = VerticalAlignment.Center,
             Content = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4, Children = { icon, label } },
         };
+        if (classes is null)
+            button.Classes.Add("md-copy");
+        else
+            foreach (var c in classes)
+                button.Classes.Add(c);
         ToolTip.SetTip(button, tooltip);
         AutomationProperties.SetName(button, tooltip);
 
@@ -352,7 +357,8 @@ public sealed class MarkdownRenderer
                 ? copyTable(table.Source, MarkdownClipboard.ToTabText(table))
                 : _services.CopyText(MarkdownClipboard.ToTabText(table)),
             Strings.Markdown_CopyTable,
-            Strings.Markdown_CopyTableTip);
+            Strings.Markdown_CopyTableTip,
+            ["tertiary", "small"]);
         return new StackPanel { Spacing = 4, Children = { copyButton, scroller } };
     }
 }
