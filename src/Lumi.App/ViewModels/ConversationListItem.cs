@@ -44,6 +44,10 @@ public partial class ConversationListItem : ObservableObject
     [ObservableProperty]
     private bool _isCurrent;
 
+    /// <summary>這則對話有研究本（FT-11）：時間前面顯示研究本圖示。</summary>
+    [ObservableProperty]
+    private bool _hasContextNote;
+
     /// <summary>改名中：標題換成輸入框（<see cref="EditText"/>）。一次只有一列能改名。</summary>
     [ObservableProperty]
     private bool _isEditing;

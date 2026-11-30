@@ -8,7 +8,7 @@ using Lumi.Core.Tools;
 namespace Lumi.Tools.Notes;
 
 public sealed record ReadConversationArgs(
-    [property: Description("要讀取的對話 id（近況清單裡的 id=…）")] string? ConversationId);
+    [property: Description("要讀取的對話 id（近況清單或搜尋結果裡的 id=…）")] string? ConversationId);
 
 /// <summary>
 /// 讀取一則過去對話的文字與做過的動作（M26 26B，D11）。只給使用者與助理的文字、工具結果一行摘要、附件檔名；
@@ -38,7 +38,7 @@ public sealed class ReadConversationTool(IConversationStore conversations) : Too
     {
         var id = args.ConversationId?.Trim() ?? "";
         if (id.Length == 0)
-            return ToolResult.Error("請提供要讀取的對話 id（近況清單裡的 id=…）。");
+            return ToolResult.Error("請提供要讀取的對話 id（近況清單或搜尋結果裡的 id=…）。");
         if (id == context.ConversationId)
             return ToolResult.Error("這就是目前這則對話，不需要讀取。");
 

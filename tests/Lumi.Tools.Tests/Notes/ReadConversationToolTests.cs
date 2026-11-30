@@ -209,7 +209,7 @@ public sealed class ReadConversationToolTests
             var result = await Tool().ExecuteAsync(json, Context(), default);
 
             Assert.True(result.IsError);
-            Assert.Equal("請提供要讀取的對話 id（近況清單裡的 id=…）。", result.Content);
+            Assert.Equal("請提供要讀取的對話 id（近況清單或搜尋結果裡的 id=…）。", result.Content);
         }
 
         // 缺少 conversation_id 是參數本身的錯誤：由工具基底回參數錯誤（同 conversation_search）

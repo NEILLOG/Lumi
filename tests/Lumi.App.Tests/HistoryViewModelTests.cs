@@ -746,4 +746,47 @@ public class HistoryViewModelTests
 
         Assert.Equal(new[] { branch.Id }, rig.Host.Opened);
     }
+
+    // ---- FT-11：研究本圖示 ----
+
+    [Fact]
+    public async Task Item_ShowsContextNoteFlag_FromStore()
+    {
+        var store = new StaticListStore();
+        store.Add("with", "有研究本", Now.AddHours(-1), hasContextNote: true);
+        store.Add("without", "沒有", Now.AddHours(-2));
+        var rig = CreateRig(store);
+        await rig.Vm.RefreshAsync(null);
+
+        Assert.True(rig.Vm.Items.Single(i => i.Id == "with").HasContextNote);
+        Assert.False(rig.Vm.Items.Single(i => i.Id == "without").HasContextNote);
+    }
+
+    [Fact]
+    public async Task MarkHasContextNote_UpdatesExistingRow()
+    {
+        var store = new StaticListStore();
+        store.Add("with", "有研究本", Now.AddHours(-1));
+        store.Add("without", "沒有", Now.AddHours(-2));
+        var rig = CreateRig(store);
+        await rig.Vm.RefreshAsync(null);
+
+        rig.Vm.MarkHasContextNote("with");
+
+        Assert.True(rig.Vm.Items.Single(i => i.Id == "with").HasContextNote);
+        Assert.False(rig.Vm.Items.Single(i => i.Id == "without").HasContextNote);
+    }
+
+    [Fact]
+    public async Task MarkHasContextNote_UnknownId_IsIgnored()
+    {
+        var store = new StaticListStore();
+        store.Add("a", "對話", Now.AddHours(-1));
+        var rig = CreateRig(store);
+        await rig.Vm.RefreshAsync(null);
+
+        rig.Vm.MarkHasContextNote("不存在");
+
+        Assert.False(rig.Vm.Items.Single().HasContextNote);
+    }
 }

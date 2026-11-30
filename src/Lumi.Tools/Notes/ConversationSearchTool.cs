@@ -45,7 +45,7 @@ public sealed class ConversationSearchTool(IConversationStore conversations, INo
             foreach (var hit in hits.Where(h => h.Conversation.Id != context.ConversationId))
             {
                 var local = TimeZoneInfo.ConvertTime(hit.Conversation.UpdatedAt, zone);
-                items.Add(new SearchItem(DateOnly.FromDateTime(local.DateTime), "對話", hit.Conversation.Title, hit.Snippet));
+                items.Add(new SearchItem(DateOnly.FromDateTime(local.DateTime), "對話", hit.Conversation.Title, hit.Snippet, hit.Conversation.Id));
             }
         }
         catch (OperationCanceledException)
@@ -65,7 +65,7 @@ public sealed class ConversationSearchTool(IConversationStore conversations, INo
             foreach (var day in days)
             {
                 foreach (var entry in day.Entries)
-                    items.Add(new SearchItem(day.Date, "筆記", NoteTitle(entry), entry.Content));
+                    items.Add(new SearchItem(day.Date, "筆記", NoteTitle(entry), entry.Content, null));
             }
         }
         catch (OperationCanceledException)
@@ -91,7 +91,9 @@ public sealed class ConversationSearchTool(IConversationStore conversations, INo
     private string Format(SearchItem item)
     {
         var body = item.Body.Length == 0 ? NoContentMessage : Clip(item.Body, options.MaxSnippetChars);
-        return $"來源：{item.Source}；日期：{NoteDates.Format(item.Date)}；標題：{item.Title}\n{body}\n---";
+        // 對話有代號（#37⑤）：標題下一行 id=…，讓模型能用 read_conversation 讀取
+        var idLine = item.ConversationId is null ? "" : $"\nid={item.ConversationId}";
+        return $"來源：{item.Source}；日期：{NoteDates.Format(item.Date)}；標題：{item.Title}{idLine}\n{body}\n---";
     }
 
     private static string NoteTitle(NoteEntry entry)
@@ -107,5 +109,5 @@ public sealed class ConversationSearchTool(IConversationStore conversations, INo
     private static string Clip(string text, int maxChars) =>
         text.Length <= maxChars ? text : text[..maxChars] + "…";
 
-    private sealed record SearchItem(DateOnly Date, string Source, string Title, string Body);
+    private sealed record SearchItem(DateOnly Date, string Source, string Title, string Body, string? ConversationId);
 }
