@@ -49,6 +49,8 @@ public sealed class ConversationDeletionService(
         var failed = 0;
         foreach (var id in conversationIds)
         {
+            // 取消要照常丟出（底層儲存不一定會檢查 ct，所以這裡先檢查）
+            ct.ThrowIfCancellationRequested();
             if (!done.Add(id))
                 continue;
             try
