@@ -27,6 +27,9 @@ public interface IScheduledRunService
     /// <summary>這則對話是不是進行中（執行中或待確認）的排程執行；進行中的紀錄不能刪除。</summary>
     bool IsActive(string conversationId);
 
+    /// <summary>有任何排程執行還沒結束（排隊、執行中或待確認）。「全部刪除對話」（#23）有它時不執行。預設 false。</summary>
+    bool HasActiveRuns => false;
+
     /// <summary>刪除一筆紀錄與它的對話（經 <c>ConversationDeletionService</c>）；進行中的回 false。</summary>
     Task<bool> DeleteRunAsync(string runId, CancellationToken ct = default);
 

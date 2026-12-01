@@ -29,6 +29,13 @@ public interface IConversationStore
     Task<IReadOnlyList<Conversation>> ListAsync(int limit, ConversationCursor? before, CancellationToken ct = default);
 
     /// <summary>
+    /// 全部的對話（所有種類，含沒有訊息的），給「全部刪除對話」（#23）用；順序不保證。
+    /// 預設不支援，只有真的存檔的實作（與測試替身）需要覆寫。
+    /// </summary>
+    Task<IReadOnlyList<ConversationInventoryItem>> ListInventoryAsync(CancellationToken ct = default) =>
+        throw new NotSupportedException("這個對話儲存不支援列出全部對話。");
+
+    /// <summary>
     /// 刪除整個對話：訊息、上下文項目、整理紀錄隨外鍵一併刪除。不存在時回 false。
     /// 附件檔案不在這裡處理（由 <c>ConversationDeletionService</c> 在刪除之後清理）。
     /// </summary>

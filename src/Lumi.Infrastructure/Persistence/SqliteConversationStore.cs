@@ -99,6 +99,28 @@ public sealed class SqliteConversationStore : IConversationStore, IConversationC
         return list;
     }
 
+    public async Task<IReadOnlyList<ConversationInventoryItem>> ListInventoryAsync(CancellationToken ct = default)
+    {
+        await using var connection = await OpenAsync(ct).ConfigureAwait(false);
+        await using var command = connection.CreateCommand();
+        // 全部種類、含沒有訊息的對話（「全部刪除對話」#23 用）
+        command.CommandText = """
+            SELECT c.id, c.kind,
+              EXISTS (SELECT 1 FROM messages m WHERE m.conversation_id = c.id) AS has_messages,
+              EXISTS (SELECT 1 FROM context_notes n WHERE n.conversation_id = c.id) AS has_note
+            FROM conversations c;
+            """;
+
+        var list = new List<ConversationInventoryItem>();
+        await using var reader = await command.ExecuteReaderAsync(ct).ConfigureAwait(false);
+        while (await reader.ReadAsync(ct).ConfigureAwait(false))
+        {
+            list.Add(new ConversationInventoryItem(
+                reader.GetString(0), ParseConversationKind(reader.GetString(1)), reader.GetInt64(2) != 0, reader.GetInt64(3) != 0));
+        }
+        return list;
+    }
+
     public async Task<bool> DeleteAsync(string conversationId, CancellationToken ct = default)
     {
         await using var connection = await OpenAsync(ct).ConfigureAwait(false);

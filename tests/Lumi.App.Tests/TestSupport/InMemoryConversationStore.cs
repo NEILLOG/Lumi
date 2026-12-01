@@ -45,6 +45,17 @@ internal sealed class InMemoryConversationStore : IConversationStore
                 .Take(limit).ToList());
     }
 
+    public Task<IReadOnlyList<ConversationInventoryItem>> ListInventoryAsync(CancellationToken ct = default)
+    {
+        lock (_lock)
+        {
+            // 記憶體版沒有研究本，HasContextNote 一律 false
+            return Task.FromResult<IReadOnlyList<ConversationInventoryItem>>(_conversations.Values
+                .Select(c => new ConversationInventoryItem(c.Id, c.Kind, _messages[c.Id].Count > 0, false))
+                .ToList());
+        }
+    }
+
     public Task<bool> DeleteAsync(string conversationId, CancellationToken ct = default)
     {
         lock (_lock)
