@@ -22,6 +22,9 @@ internal sealed class FakeScheduledRunService : IScheduledRunService
 
     public HashSet<string> ActiveConversations { get; } = [];
 
+    /// <summary>有排程執行還沒結束（「全部刪除對話」的擋下條件）。</summary>
+    public bool HasActiveRuns { get; set; }
+
     /// <summary>待確認的請求（依紀錄 id）；<see cref="GetPendingApproval"/> 回傳。</summary>
     public Dictionary<string, ToolApprovalRequest> Pending { get; } = [];
 

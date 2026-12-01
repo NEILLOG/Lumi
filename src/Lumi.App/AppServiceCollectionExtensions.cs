@@ -148,6 +148,11 @@ public static class AppServiceCollectionExtensions
 
         services.AddSingleton<WorkbenchViewModel>();
         services.AddSingleton<IScheduledRunViewer>(sp => sp.GetRequiredService<WorkbenchViewModel>());   // 打開排程紀錄（M24）
+        services.AddSingleton<IConversationResetHost>(sp => sp.GetRequiredService<WorkbenchViewModel>());   // 全部刪除對話（#23）後回到工作台
+        // 全部刪除對話（#23）：工作台實作晚於這裡建立，宿主用委派取得（同上）
+        services.AddSingleton(sp => new DeleteAllConversationsService(sp.GetRequiredService<IConversationStore>(), sp.GetRequiredService<ConversationDeletionService>(),
+            sp.GetRequiredService<SpriteConversationService>(), sp.GetRequiredService<IScheduledRunService>(), () => sp.GetRequiredService<IConversationResetHost>(),
+            sp.GetService<IContextNoteWindowService>(), sp.GetRequiredService<ILogger<DeleteAllConversationsService>>()));
         // 歷史抽屜「排程」分頁（M24 24E）。檢視器用委派取得：工作台會建立歷史抽屜，直接注入會循環相依
         services.AddSingleton(sp => new ScheduledRunsViewModel(sp.GetRequiredService<IScheduledRunStore>(), sp.GetRequiredService<ReminderService>(),
             sp.GetRequiredService<IScheduledRunService>(), () => sp.GetRequiredService<IScheduledRunViewer>(), sp.GetRequiredService<ISettingsWindowService>(),

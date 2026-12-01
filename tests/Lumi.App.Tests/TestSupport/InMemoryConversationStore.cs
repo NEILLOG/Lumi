@@ -10,7 +10,11 @@ internal sealed class InMemoryConversationStore : IConversationStore
     private readonly Dictionary<string, string> _toolSnapshots = [];
     private readonly Dictionary<string, List<(CompactionRecord Record, int AtSeq)>> _compactions = [];
     private readonly Dictionary<string, string> _meta = [];
+
     private readonly object _lock = new();
+
+    /// <summary>有研究本的對話 id（<see cref="ListInventoryAsync"/> 的 HasContextNote）。</summary>
+    public HashSet<string> NoteConversationIds { get; } = [];
 
     public Task<Conversation> CreateAsync(string title, CancellationToken ct = default) => CreateAsync(title, ConversationKind.Chat, ct);
 
@@ -49,9 +53,8 @@ internal sealed class InMemoryConversationStore : IConversationStore
     {
         lock (_lock)
         {
-            // 記憶體版沒有研究本，HasContextNote 一律 false
             return Task.FromResult<IReadOnlyList<ConversationInventoryItem>>(_conversations.Values
-                .Select(c => new ConversationInventoryItem(c.Id, c.Kind, _messages[c.Id].Count > 0, false))
+                .Select(c => new ConversationInventoryItem(c.Id, c.Kind, _messages[c.Id].Count > 0, NoteConversationIds.Contains(c.Id)))
                 .ToList());
         }
     }

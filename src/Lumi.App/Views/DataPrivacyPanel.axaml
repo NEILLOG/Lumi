@@ -8,7 +8,7 @@
 
   <!--
     資料與隱私面板（M20 20C）：頁首與分類在 SettingsWindow。這裡是存放位置（可開啟、複製、看大小）→ 哪些內容會送出去 → 怎麼控制（連到對應的設定）。
-    唯讀：沒有刪除動作。窄視窗（Window.narrow）時位置列的按鈕移到說明下方（規則在下面的 Styles）。
+    最下面是危險區域（#23）：全部刪除對話，只有它是刪除動作；其餘都是唯讀。窄視窗（Window.narrow）時位置列與危險區域的按鈕移到說明下方（規則在下面的 Styles）。
   -->
   <UserControl.Styles>
     <!-- 位置與控制的一列：分隔線分開，不是卡片 -->
@@ -39,6 +39,19 @@
       <Setter Property="(Grid.Column)" Value="0" />
       <Setter Property="Margin" Value="0,8,0,0" />
       <Setter Property="HorizontalAlignment" Value="Left" />
+    </Style>
+    <!-- 危險區域的按鈕：預設在右邊（第 2 欄），窄視窗時移到說明下方、靠左（間距 8；樣式寫在下面，不寫在按鈕本身，才能被覆寫） -->
+    <Style Selector="Button.danger-actions">
+      <Setter Property="(Grid.Row)" Value="0" />
+      <Setter Property="(Grid.Column)" Value="1" />
+      <Setter Property="VerticalAlignment" Value="Top" />
+    </Style>
+    <Style Selector="Window.narrow Button.danger-actions">
+      <Setter Property="(Grid.Row)" Value="1" />
+      <Setter Property="(Grid.Column)" Value="0" />
+      <Setter Property="Margin" Value="0,8,0,0" />
+      <Setter Property="HorizontalAlignment" Value="Left" />
+      <Setter Property="VerticalAlignment" Value="Top" />
     </Style>
   </UserControl.Styles>
 
@@ -169,6 +182,29 @@
           </Border>
 
         </StackPanel>
+
+        <!-- 危險區域（#23，ui-guide 第 15 節）：全部刪除對話。只在 CanDeleteAll 時顯示；頁面上最多一個 -->
+        <Border x:Name="PrivacyDangerZone" Margin="0,32,0,0" BorderThickness="1" BorderBrush="{DynamicResource LumiDangerBorderBrush}"
+                CornerRadius="14" Padding="16" IsVisible="{Binding CanDeleteAll}">
+          <StackPanel Spacing="0">
+            <TextBlock Classes="section-title" Foreground="{DynamicResource LumiDangerBrush}" Text="{x:Static res:Strings.Privacy_DangerTitle}" />
+
+            <Grid ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto" ColumnSpacing="16" RowSpacing="0" Margin="0,12,0,0">
+              <StackPanel Grid.Row="0" Grid.Column="0" Spacing="4">
+                <TextBlock Classes="row-title" Text="{x:Static res:Strings.Privacy_DeleteAllTitle}" TextWrapping="Wrap" />
+                <TextBlock Classes="muted" Text="{x:Static res:Strings.Privacy_DeleteAllDesc}" TextWrapping="Wrap" />
+              </StackPanel>
+              <Button x:Name="DeleteAllButton" Classes="danger danger-actions" MinHeight="{StaticResource LumiControlHeight}" Padding="16,8"
+                      Content="{Binding DeleteAllButtonText}" Command="{Binding DeleteAllCommand}"
+                      AutomationProperties.Name="{x:Static res:Strings.Privacy_DeleteAllTitle}" />
+            </Grid>
+
+            <!-- 結果或擋下的原因：成功用 muted，失敗與擋下用 error -->
+            <TextBlock Classes="muted" Classes.error="{Binding DeleteAllMessageIsError}" Margin="0,8,0,0"
+                       Text="{Binding DeleteAllMessage}" TextWrapping="Wrap" IsVisible="{Binding HasDeleteAllMessage}" />
+          </StackPanel>
+        </Border>
+
       </StackPanel>
     </ctl:FractionWidthLimiter>
   </ScrollViewer>
