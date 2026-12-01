@@ -1389,6 +1389,7 @@ public static class Strings
     public static string Privacy_DeleteAllButton => Get(nameof(Privacy_DeleteAllButton));
     public static string Privacy_DeleteAllDeleting => Get(nameof(Privacy_DeleteAllDeleting));
     public static string Privacy_DeleteAllConfirmFormat => Get(nameof(Privacy_DeleteAllConfirmFormat));
+    public static string Privacy_DeleteAllConfirmSpriteOnly => Get(nameof(Privacy_DeleteAllConfirmSpriteOnly));
     public static string Privacy_DeleteAllConfirmAlso => Get(nameof(Privacy_DeleteAllConfirmAlso));
     public static string Privacy_DeleteAllConfirmNotesFormat => Get(nameof(Privacy_DeleteAllConfirmNotesFormat));
     public static string Privacy_DeleteAllConfirmKeep => Get(nameof(Privacy_DeleteAllConfirmKeep));

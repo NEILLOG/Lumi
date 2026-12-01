@@ -196,6 +196,10 @@ public sealed class CompositionRootTests : IDisposable
         Assert.IsType<Lumi.Core.Tools.RoutingToolApprovalService>(services.GetRequiredService<Lumi.Core.Tools.IToolApprovalService>());
         Assert.Null(services.GetRequiredService<Lumi.Core.Reminders.IScheduledRunHost>().FindByConversation("none"));
         Assert.NotNull(services.GetRequiredService<WorkbenchViewModel>().History.Runs);   // 歷史抽屜的「排程」分頁有接上
+        // #23 全部刪除對話：宿主是工作台（延遲取得不循環），設定頁的資料與隱私拿得到刪除服務與確認
+        Assert.Same(services.GetRequiredService<WorkbenchViewModel>(), services.GetRequiredService<IConversationResetHost>());
+        Assert.NotNull(services.GetRequiredService<Lumi.App.Services.DeleteAllConversationsService>());
+        Assert.True(services.GetRequiredService<DataPrivacyViewModel>().CanDeleteAll);
         Assert.IsType<FileScopeFactory>(services.GetRequiredService<IFileScopeFactory>());
         Assert.Same(services.GetRequiredService<IConversationStore>(), services.GetRequiredService<IConversationContextStore>());
         // 4B：送出時的快照建構器、圖片附件存放與孤兒清理

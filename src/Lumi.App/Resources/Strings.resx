@@ -1393,6 +1393,7 @@
   <data name="Privacy_DeleteAllButton" xml:space="preserve"><value>全部刪除</value></data>
   <data name="Privacy_DeleteAllDeleting" xml:space="preserve"><value>正在刪除…</value></data>
   <data name="Privacy_DeleteAllConfirmFormat" xml:space="preserve"><value>要刪除全部 {0} 則對話嗎？刪除後無法復原。</value></data>
+  <data name="Privacy_DeleteAllConfirmSpriteOnly" xml:space="preserve"><value>工作台沒有對話，只有小精靈的對話有內容。要清空小精靈的對話嗎？清空後無法復原。</value></data>
   <data name="Privacy_DeleteAllConfirmAlso" xml:space="preserve"><value>會一起刪除：支線、排程執行的紀錄；小精靈的對話會清空內容。</value></data>
   <data name="Privacy_DeleteAllConfirmNotesFormat" xml:space="preserve"><value>其中 {0} 本研究本也會一起刪除。要保留的話，請先在研究本視窗匯出。</value></data>
   <data name="Privacy_DeleteAllConfirmKeep" xml:space="preserve"><value>不會刪除：長期記憶、技能、排程本身、設定，以及用量與費用紀錄。</value></data>
