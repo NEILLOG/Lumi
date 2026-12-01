@@ -726,4 +726,57 @@ public sealed class ScheduledRunServiceTests
         Assert.Null(run.ConversationId);
         Assert.Empty(h.Sink.Shown);
     }
+
+    [Fact]
+    public async Task HasActiveRuns_IsFalse_WhenNothingIsRunning()
+    {
+        await using var h = new RunHarness(new AnswerProvider());
+        await h.CreatePromptAsync();
+
+        Assert.False(h.Runner.HasActiveRuns);
+    }
+
+    [Fact]
+    public async Task HasActiveRuns_IsTrue_WhileRunning_AndFalseAfterFinish()
+    {
+        var gate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var provider = new ScriptProvider(_ => Answer("好"), before: _ => gate.Task);
+        await using var h = new RunHarness(provider);
+        var item = await h.CreatePromptAsync();
+        h.Clock.SetNow(NineAm);
+        await h.Reminders.ProcessDueAsync(default);
+        await h.WaitForRunAsync(item.Id, ScheduledRunStatus.Running);
+
+        Assert.True(h.Runner.HasActiveRuns);
+
+        gate.SetResult();
+        await h.WaitForRunAsync(item.Id, ScheduledRunStatus.Completed);
+        await WaitUntilAsync(() => Task.FromResult(!h.Runner.HasActiveRuns), "執行結束後不再有進行中的執行");
+        Assert.False(h.Runner.HasActiveRuns);
+    }
+
+    [Fact]
+    public async Task HasActiveRuns_IsTrue_WhileAwaitingApproval()
+    {
+        var provider = new ScriptProvider(request =>
+            request.Messages.Any(m => m.Role == ChatRole.Tool) ? Answer("完成") : ToolCalls(Use("w1", "write_it")));
+        var tool = new FakeTool("write_it", ToolPermission.Write);
+        var approvals = new PausingApprovals();
+        await using var h = new RunHarness(provider, tools: [tool], approvals: approvals);
+        var item = await h.CreatePromptAsync();
+        approvals.Host = h.Runner;
+        approvals.Lookup = () => h.Runs.ListForScheduleAsync(item.Id).GetAwaiter().GetResult()
+            .FirstOrDefault(r => r.ConversationId is not null)?.ConversationId;
+
+        h.Clock.SetNow(NineAm);
+        await h.Reminders.ProcessDueAsync(default);
+        await h.WaitForRunAsync(item.Id, ScheduledRunStatus.AwaitingApproval);
+
+        // 待確認也算進行中（#23 擋下全部刪除）
+        Assert.True(h.Runner.HasActiveRuns);
+
+        approvals.Gate.SetResult(ApprovalDecision.AllowOnce);
+        await h.WaitForRunAsync(item.Id, ScheduledRunStatus.Completed);
+        await WaitUntilAsync(() => Task.FromResult(!h.Runner.HasActiveRuns), "執行結束後不再有進行中的執行");
+    }
 }
