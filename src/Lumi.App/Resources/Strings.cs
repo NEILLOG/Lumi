@@ -1383,6 +1383,22 @@ public static class Strings
     public static string ContextNote_DeleteWithConversation => Get(nameof(ContextNote_DeleteWithConversation));
     public static string Privacy_LocContextNotes => Get(nameof(Privacy_LocContextNotes));
     public static string Privacy_LocContextNotesDesc => Get(nameof(Privacy_LocContextNotesDesc));
+    public static string Privacy_DangerTitle => Get(nameof(Privacy_DangerTitle));
+    public static string Privacy_DeleteAllTitle => Get(nameof(Privacy_DeleteAllTitle));
+    public static string Privacy_DeleteAllDesc => Get(nameof(Privacy_DeleteAllDesc));
+    public static string Privacy_DeleteAllButton => Get(nameof(Privacy_DeleteAllButton));
+    public static string Privacy_DeleteAllDeleting => Get(nameof(Privacy_DeleteAllDeleting));
+    public static string Privacy_DeleteAllConfirmFormat => Get(nameof(Privacy_DeleteAllConfirmFormat));
+    public static string Privacy_DeleteAllConfirmSpriteOnly => Get(nameof(Privacy_DeleteAllConfirmSpriteOnly));
+    public static string Privacy_DeleteAllConfirmAlso => Get(nameof(Privacy_DeleteAllConfirmAlso));
+    public static string Privacy_DeleteAllConfirmNotesFormat => Get(nameof(Privacy_DeleteAllConfirmNotesFormat));
+    public static string Privacy_DeleteAllConfirmKeep => Get(nameof(Privacy_DeleteAllConfirmKeep));
+    public static string Privacy_DeleteAllBlockedResponding => Get(nameof(Privacy_DeleteAllBlockedResponding));
+    public static string Privacy_DeleteAllBlockedSchedule => Get(nameof(Privacy_DeleteAllBlockedSchedule));
+    public static string Privacy_DeleteAllNothing => Get(nameof(Privacy_DeleteAllNothing));
+    public static string Privacy_DeleteAllDoneFormat => Get(nameof(Privacy_DeleteAllDoneFormat));
+    public static string Privacy_DeleteAllPartialFormat => Get(nameof(Privacy_DeleteAllPartialFormat));
+    public static string Privacy_DeleteAllFailed => Get(nameof(Privacy_DeleteAllFailed));
 
     // 支線（M36）
     public static string Branch_Start => Get(nameof(Branch_Start));

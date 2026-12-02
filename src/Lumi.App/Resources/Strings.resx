@@ -771,7 +771,7 @@
   <data name="Privacy_ControlTitle" xml:space="preserve"><value>怎麼控制</value></data>
   <data name="Privacy_GoSettings" xml:space="preserve"><value>前往設定</value></data>
   <data name="Privacy_CtlHistory" xml:space="preserve"><value>刪除對話</value></data>
-  <data name="Privacy_CtlHistoryDesc" xml:space="preserve"><value>在工作台的歷史對話裡刪除單一對話，它的附件會一起清掉。</value></data>
+  <data name="Privacy_CtlHistoryDesc" xml:space="preserve"><value>在工作台的歷史對話裡刪除單一對話，它的附件會一起清掉。要一次刪除全部對話，用這一頁最下面的「危險區域」。</value></data>
   <data name="Privacy_CtlMemory" xml:space="preserve"><value>長期記憶</value></data>
   <data name="Privacy_CtlMemoryDesc" xml:space="preserve"><value>可以關閉記憶、逐則刪除，或全部清除。</value></data>
   <data name="Privacy_CtlTools" xml:space="preserve"><value>工具權限</value></data>
@@ -1387,6 +1387,22 @@
   <data name="ContextNote_DeleteWithConversation" xml:space="preserve"><value>這則對話的研究本也會一起刪除。要保留請先匯出。</value></data>
   <data name="Privacy_LocContextNotes" xml:space="preserve"><value>研究本</value></data>
   <data name="Privacy_LocContextNotesDesc" xml:space="preserve"><value>每本研究本一個資料夾，裡面是 note.md 和用到的圖片</value></data>
+  <data name="Privacy_DangerTitle" xml:space="preserve"><value>危險區域</value></data>
+  <data name="Privacy_DeleteAllTitle" xml:space="preserve"><value>刪除全部對話</value></data>
+  <data name="Privacy_DeleteAllDesc" xml:space="preserve"><value>刪除工作台的全部對話、支線、研究本與排程執行的紀錄，小精靈的對話會清空內容。長期記憶、技能、排程、設定，以及用量與費用紀錄都會保留。刪除後無法復原。</value></data>
+  <data name="Privacy_DeleteAllButton" xml:space="preserve"><value>全部刪除</value></data>
+  <data name="Privacy_DeleteAllDeleting" xml:space="preserve"><value>正在刪除…</value></data>
+  <data name="Privacy_DeleteAllConfirmFormat" xml:space="preserve"><value>要刪除全部 {0} 則對話嗎？刪除後無法復原。</value></data>
+  <data name="Privacy_DeleteAllConfirmSpriteOnly" xml:space="preserve"><value>工作台沒有對話，只有小精靈的對話有內容。要清空小精靈的對話嗎？清空後無法復原。</value></data>
+  <data name="Privacy_DeleteAllConfirmAlso" xml:space="preserve"><value>會一起刪除：支線、排程執行的紀錄；小精靈的對話會清空內容。</value></data>
+  <data name="Privacy_DeleteAllConfirmNotesFormat" xml:space="preserve"><value>其中 {0} 本研究本也會一起刪除。要保留的話，請先在研究本視窗匯出。</value></data>
+  <data name="Privacy_DeleteAllConfirmKeep" xml:space="preserve"><value>不會刪除：長期記憶、技能、排程本身、設定，以及用量與費用紀錄。</value></data>
+  <data name="Privacy_DeleteAllBlockedResponding" xml:space="preserve"><value>Lumi 正在回應，請等回應結束或按停止後再試。</value></data>
+  <data name="Privacy_DeleteAllBlockedSchedule" xml:space="preserve"><value>有排程正在執行或等你確認，請等它結束後再試。</value></data>
+  <data name="Privacy_DeleteAllNothing" xml:space="preserve"><value>目前沒有可以刪除的對話。</value></data>
+  <data name="Privacy_DeleteAllDoneFormat" xml:space="preserve"><value>已刪除 {0} 則對話。</value></data>
+  <data name="Privacy_DeleteAllPartialFormat" xml:space="preserve"><value>已刪除 {0} 則對話，有 {1} 則沒有刪除成功，請稍後再試一次。</value></data>
+  <data name="Privacy_DeleteAllFailed" xml:space="preserve"><value>刪除失敗，請稍後再試。</value></data>
   <!-- 支線（M36） -->
   <data name="Branch_Start" xml:space="preserve"><value>開支線</value></data>
   <data name="Branch_StartTip" xml:space="preserve"><value>從這則回答分出去問別的，問完再帶回來</value></data>

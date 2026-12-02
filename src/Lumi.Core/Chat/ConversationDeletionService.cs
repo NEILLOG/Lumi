@@ -37,6 +37,58 @@ public sealed class ConversationDeletionService(
         return deleted;
     }
 
+    /// <summary>
+    /// 一次刪除多則對話（「全部刪除對話」#23）。每一則和 <see cref="DeleteAsync"/> 相同：先由深到淺刪支線，再刪自己；
+    /// 已經當成支線刪掉的 id 不再處理。一則失敗只記 log、算進 <see cref="BulkDeletionResult.Failed"/>，其他則照刪。
+    /// 附件只在最後清一次；清理失敗只記 log（檔案會在下次啟動時清掉）。使用者取消時照常丟出。
+    /// </summary>
+    public async Task<BulkDeletionResult> DeleteManyAsync(IReadOnlyList<string> conversationIds, CancellationToken ct = default)
+    {
+        var done = new HashSet<string>(StringComparer.Ordinal);
+        var deleted = 0;
+        var failed = 0;
+        foreach (var id in conversationIds)
+        {
+            // 取消要照常丟出（底層儲存不一定會檢查 ct，所以這裡先檢查）
+            ct.ThrowIfCancellationRequested();
+            if (!done.Add(id))
+                continue;
+            try
+            {
+                foreach (var child in await DescendantsDeepestFirstAsync(id, ct).ConfigureAwait(false))
+                {
+                    if (done.Add(child))
+                        await DeleteOneAsync(child, ct).ConfigureAwait(false);
+                }
+                if (await DeleteOneAsync(id, ct).ConfigureAwait(false))
+                    deleted++;
+            }
+            catch (OperationCanceledException) when (ct.IsCancellationRequested)
+            {
+                throw;
+            }
+            catch (Exception ex)
+            {
+                failed++;
+                _logger.LogWarning("全部刪除時有一則對話刪除失敗（{Type}）", ex.GetType().Name);
+            }
+        }
+
+        try
+        {
+            await cleaner.CleanAsync(ct).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning("全部刪除後清理附件失敗（{Type}），下次啟動時再清", ex.GetType().Name);
+        }
+        return new BulkDeletionResult(deleted, failed);
+    }
+
     /// <summary>刪除一則對話（不含附件清理）：資料庫、研究本資料夾、權限記憶、瀏覽器分頁。</summary>
     private async Task<bool> DeleteOneAsync(string conversationId, CancellationToken ct)
     {
@@ -129,3 +181,6 @@ public sealed class ConversationDeletionService(
         }
     }
 }
+
+/// <summary><see cref="ConversationDeletionService.DeleteManyAsync"/> 的結果：刪掉幾則（不含支線）、幾則失敗。</summary>
+public sealed record BulkDeletionResult(int Deleted, int Failed);

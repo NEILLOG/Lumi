@@ -141,6 +141,15 @@ public sealed class ScheduledRunService(
 
     public bool IsActive(string conversationId) => FindEntryByConversation(conversationId) is not null;
 
+    public bool HasActiveRuns
+    {
+        get
+        {
+            lock (_lock)
+                return _entries.Count > 0;
+        }
+    }
+
     public async Task<bool> DeleteRunAsync(string runId, CancellationToken ct = default)
     {
         if (HasEntry(runId))

@@ -4,9 +4,11 @@ using Avalonia.Headless.XUnit;
 using Avalonia.Markup.Xaml.Styling;
 using Avalonia.VisualTree;
 using Lumi.App.Resources;
+using Lumi.App.Services;
 using Lumi.App.Tests.TestSupport;
 using Lumi.App.ViewModels;
 using Lumi.App.Views;
+using Lumi.Core.Chat;
 using TextBlock = Avalonia.Controls.TextBlock;
 
 namespace Lumi.App.Tests.Headless;
@@ -35,6 +37,41 @@ public class DataPrivacyPanelTests
                 new DataLocation("secrets", "金鑰", "desc", null, IsFile: false)),
             new FakeFolderOpener(),
             new FakeClipboardService());
+    }
+
+    /// <summary>全部刪除對話（#23）：有刪除服務與確認服務才有危險區域。</summary>
+    private static DataPrivacyViewModel NewViewModelWithDeleteAll()
+    {
+        var store = new InMemoryConversationStore();
+        var service = new DeleteAllConversationsService(store, HistoryTestSupport.Deletion(store), new SpriteConversationService(store),
+            new FakeScheduledRunService(), () => throw new NotSupportedException("畫面測試不會執行刪除"));
+        var root = Path.Combine(Path.GetTempPath(), "lumi-privacy-panel-" + Guid.NewGuid().ToString("N"));
+        return new DataPrivacyViewModel(
+            new FakeDataLocationProvider(new DataLocation("data", "資料", "desc", root, IsFile: false)),
+            new FakeFolderOpener(), new FakeClipboardService(), service, new FakeConfirmService());
+    }
+
+    [AvaloniaFact]
+    public void DangerZone_IsShown_WhenDeleteAllIsWired()
+    {
+        var window = Host(NewViewModelWithDeleteAll());
+
+        var zone = window.FindByName<Border>("PrivacyDangerZone");
+        Assert.True(zone.IsEffectivelyVisible);
+        var button = window.FindByName<Button>("DeleteAllButton");
+        Assert.True(button.IsEffectivelyVisible);
+        Assert.Equal(Strings.Privacy_DeleteAllButton, button.Content);
+        window.Close();
+    }
+
+    [AvaloniaFact]
+    public void DangerZone_IsHidden_WithoutDeleteAll()
+    {
+        var window = Host(NewViewModel());
+
+        var zone = window.FindByName<Border>("PrivacyDangerZone");
+        Assert.False(zone.IsEffectivelyVisible);
+        window.Close();
     }
 
     [AvaloniaFact]
