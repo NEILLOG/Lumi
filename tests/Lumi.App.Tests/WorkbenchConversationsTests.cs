@@ -1,3 +1,4 @@
+using Avalonia.Headless.XUnit;
 using Lumi.App.Resources;
 using Lumi.App.Services;
 using Lumi.App.Tests.TestSupport;
@@ -203,7 +204,8 @@ public class WorkbenchConversationsTests
         Assert.True(rig.Vm.History.Items.Single(i => i.Id == old.Id).IsCurrent);
     }
 
-    [Fact]
+    // 在 UI 執行緒上跑（同正式程式）：被切走的回應結束時會重新整理歷史清單，沒有 UI 同步內容時會和切換對話的重新整理同時改同一份清單（1.5.2 發版時 CI 失敗）
+    [AvaloniaFact]
     public async Task SwitchingConversationWhileResponding_SavesStopped_AndOldResponseNeverLeaksIntoNewOne()
     {
         var store = new InMemoryConversationStore();
