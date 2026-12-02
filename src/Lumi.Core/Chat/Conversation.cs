@@ -7,6 +7,9 @@ public sealed record Conversation(
     string Id, string Title, DateTimeOffset CreatedAt, DateTimeOffset UpdatedAt, ConversationKind Kind = ConversationKind.Chat)
 {
     public static string NewId() => Guid.CreateVersion7().ToString();
+
+    /// <summary>這則對話有研究本（FT-11）。只有歷史清單的查詢（<c>ListAsync</c>、<c>SearchAsync</c>）會填，其他查詢一律是 false。</summary>
+    public bool HasContextNote { get; init; }
 }
 
 /// <summary>

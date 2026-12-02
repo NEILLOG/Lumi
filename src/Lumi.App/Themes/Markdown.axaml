@@ -89,17 +89,17 @@
 
   <!-- 表格 -->
   <Style Selector="Border.md-table">
-    <Setter Property="BorderBrush" Value="{DynamicResource LumiBorderBrush}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource LumiBorderStrongBrush}" />
     <Setter Property="BorderThickness" Value="1,1,0,0" />
     <Setter Property="HorizontalAlignment" Value="Left" />
   </Style>
   <Style Selector="Border.md-cell">
-    <Setter Property="BorderBrush" Value="{DynamicResource LumiBorderBrush}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource LumiBorderStrongBrush}" />
     <Setter Property="BorderThickness" Value="0,0,1,1" />
     <Setter Property="Padding" Value="12,4" />
   </Style>
   <Style Selector="Border.md-thead">
-    <Setter Property="Background" Value="{DynamicResource LumiSurfaceAltBrush}" />
+    <Setter Property="Background" Value="{DynamicResource LumiBorderBrush}" />
   </Style>
   <Style Selector="Border.md-thead TextBlock, Border.md-thead SelectableTextBlock">
     <Setter Property="FontWeight" Value="Bold" />

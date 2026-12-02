@@ -9,9 +9,8 @@ public static partial class SkillRules
 {
     public const int MaxNameLength = 64;
     public const int MaxDescriptionLength = 1024;
-    public const int MaxBodyLength = 20_000;
-    public const long MaxFileBytes = 100 * 1024;
-    public const long MaxSkillBytes = 2 * 1024 * 1024;
+    public const long MaxFileBytes = 1024 * 1024;
+    public const long MaxSkillBytes = 10 * 1024 * 1024;
     public const int MaxFiles = 50;
     public const long MaxZipBytes = 10 * 1024 * 1024;
     public const int MaxEnabled = 30;
@@ -75,14 +74,98 @@ public static partial class SkillRules
         return null;
     }
 
-    /// <summary>檢查<b>已正規化</b>的內文（步驟）。</summary>
-    public static string? ValidateBody(string body)
+    /// <summary>檢查<b>已正規化</b>的內文（步驟）。長度不限制：<c>read_skill</c> 會依模型上下文分段讀取（FX-18 D1、D2）。</summary>
+    public static string? ValidateBody(string body) =>
+        body.Length == 0 ? "請寫下這個技能的步驟。" : null;
+
+    /// <summary><c>read_skill</c> 一段最多幾個字：模型上下文上限的四分之一，至少這麼多（FX-18 D2）。</summary>
+    public const int MinReadChars = 4_000;
+
+    /// <summary>查不到模型上下文上限時，<c>read_skill</c> 一段最多幾個字。</summary>
+    public const int DefaultReadChars = 20_000;
+
+    /// <summary>一段最多幾個字：<paramref name="contextWindowTokens"/> 是 0 時用 <see cref="DefaultReadChars"/>，否則上限的四分之一、至少 <see cref="MinReadChars"/>。</summary>
+    public static int ReadChunkChars(int contextWindowTokens) =>
+        contextWindowTokens <= 0 ? DefaultReadChars : Math.Max(MinReadChars, contextWindowTokens / 4);
+
+    /// <summary>
+    /// 把內文切成每段不超過 <paramref name="maxChars"/> 字（以 <see cref="Length"/> 計，即字形叢集）的幾段，盡量在換行處切；
+    /// 單一行超過時硬切。接回去等於原文。內文沒超過時回一段。
+    /// </summary>
+    public static IReadOnlyList<string> SplitBody(string body, int maxChars)
     {
-        if (body.Length == 0)
-            return "請寫下這個技能的步驟。";
-        if (Length(body) > MaxBodyLength)
-            return $"步驟最多 {MaxBodyLength:N0} 字。";
-        return null;
+        if (maxChars < 1)
+            maxChars = 1;
+        var parts = new List<string>();
+        if (Length(body) <= maxChars)
+        {
+            parts.Add(body);
+            return parts;
+        }
+
+        var current = new StringBuilder();
+        var currentLength = 0;
+        foreach (var line in SplitKeepingNewlines(body))
+        {
+            var lineLength = Length(line);
+            if (currentLength + lineLength > maxChars && currentLength > 0)
+            {
+                parts.Add(current.ToString());
+                current.Clear();
+                currentLength = 0;
+            }
+
+            if (lineLength > maxChars)
+            {
+                // 單一行本身就超過一段：依字形叢集硬切
+                foreach (var piece in HardSplit(line, maxChars))
+                {
+                    if (currentLength > 0)
+                    {
+                        parts.Add(current.ToString());
+                        current.Clear();
+                        currentLength = 0;
+                    }
+                    parts.Add(piece);
+                }
+                continue;
+            }
+
+            current.Append(line);
+            currentLength += lineLength;
+        }
+
+        if (current.Length > 0)
+            parts.Add(current.ToString());
+        return parts;
+    }
+
+    /// <summary>逐行切開，每行保留結尾的 <c>\n</c>（最後一行可能沒有）。接回去等於原文。</summary>
+    private static IEnumerable<string> SplitKeepingNewlines(string text)
+    {
+        var start = 0;
+        for (var i = 0; i < text.Length; i++)
+        {
+            if (text[i] != '\n')
+                continue;
+            yield return text.Substring(start, i - start + 1);
+            start = i + 1;
+        }
+        if (start < text.Length)
+            yield return text.Substring(start);
+    }
+
+    /// <summary>把一行依字形叢集每 <paramref name="maxChars"/> 個切一刀。</summary>
+    private static IEnumerable<string> HardSplit(string line, int maxChars)
+    {
+        // ParseCombiningCharacters 回傳每個字形叢集的起始位置；每 maxChars 個叢集切一刀，最後一段到字串結尾
+        var starts = StringInfo.ParseCombiningCharacters(line);
+        for (var first = 0; first < starts.Length; first += maxChars)
+        {
+            var from = starts[first];
+            var to = first + maxChars < starts.Length ? starts[first + maxChars] : line.Length;
+            yield return line.Substring(from, to - from);
+        }
     }
 
     /// <summary>名稱、描述、內文一起檢查（先正規化），回傳第一個問題；都通過回 null。</summary>

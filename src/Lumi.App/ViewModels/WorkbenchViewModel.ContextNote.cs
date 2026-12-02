@@ -40,6 +40,7 @@ public partial class WorkbenchViewModel : INoteSuggestionHost
             // 研究本的變動可能來自背景（書記），切回 UI 執行緒再查
             notes.NoteChanged += (_, args) => _dispatcher.Post(() =>
             {
+                History.MarkHasContextNote(args.ConversationId);
                 if (args.ConversationId == RootConversationId)
                     _ = RefreshContextNoteStateAsync();
             });

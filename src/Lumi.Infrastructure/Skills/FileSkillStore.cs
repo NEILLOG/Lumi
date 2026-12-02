@@ -341,7 +341,7 @@ public sealed class FileSkillStore : ISkillStore
             }
             else if (skill.Size > SkillRules.MaxFileBytes)
             {
-                problem = "SKILL.md 太大（超過 100 KB）。";
+                problem = "SKILL.md 太大（超過 1 MB）。";
             }
             else
             {
@@ -568,7 +568,7 @@ public sealed class FileSkillStore : ISkillStore
         {
             _total += bytes;
             if (_total > SkillRules.MaxSkillBytes)
-                throw new ImportRejectedException("解壓後太大（超過 2 MB），不能匯入。");
+                throw new ImportRejectedException("解壓後太大（超過 10 MB），不能匯入。");
         }
     }
 
@@ -663,7 +663,7 @@ public sealed class FileSkillStore : ISkillStore
             if (items.Count > SkillRules.MaxFiles)
                 throw new ImportRejectedException($"技能裡的檔案超過 {SkillRules.MaxFiles} 個，不能匯入。");
             if (!isZip && items.Sum(i => i.Size) > SkillRules.MaxSkillBytes)
-                throw new ImportRejectedException("技能超過 2 MB，不能匯入。");
+                throw new ImportRejectedException("技能超過 10 MB，不能匯入。");
 
             var skillDir = Path.Combine(root, StagedSkillFolder);
             Directory.CreateDirectory(skillDir);
@@ -704,7 +704,7 @@ public sealed class FileSkillStore : ISkillStore
                 {
                     File.Delete(dest);
                     if (rel == SkillFile)
-                        throw new ImportRejectedException("SKILL.md 太大（超過 100 KB），不能匯入。");
+                        throw new ImportRejectedException("SKILL.md 太大（超過 1 MB），不能匯入。");
                     skipped.Add(new SkippedFile(rel, ReasonTooBig));
                     continue;
                 }
@@ -713,7 +713,7 @@ public sealed class FileSkillStore : ISkillStore
 
             var stagedSkill = Path.Combine(skillDir, SkillFile);
             if (!File.Exists(stagedSkill))
-                throw new ImportRejectedException("SKILL.md 太大（超過 100 KB），不能匯入。");
+                throw new ImportRejectedException("SKILL.md 太大（超過 1 MB），不能匯入。");
 
             var markdown = SkillFrontmatter.Parse(await File.ReadAllTextAsync(stagedSkill, Encoding.UTF8, ct).ConfigureAwait(false));
             var name = SkillRules.NormalizeName(markdown.Name);

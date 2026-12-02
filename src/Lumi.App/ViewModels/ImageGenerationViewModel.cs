@@ -45,6 +45,9 @@ public sealed partial class ImageGenerationViewModel : ObservableObject
 
     public ObservableCollection<ConnectionOption> Connections { get; } = [];
 
+    /// <summary>連線清單是空的（沒有 OpenAI 相容格式的連線）：表單上要說明去哪裡新增（#36②）。</summary>
+    public bool HasNoCompatibleConnection => Connections.Count == 0;
+
     public ObservableCollection<ImageSizeOption> SizeOptions { get; }
 
     public ObservableCollection<string> AvailableModelIds { get; } = [];
@@ -297,7 +300,8 @@ public sealed partial class ImageGenerationViewModel : ObservableObject
         try
         {
             Connections.Clear();
-            foreach (var c in _catalog.Current.Connections)
+            // 圖片生成只支援 OpenAI 相容格式（#36②）；Anthropic 格式的連線不列出
+            foreach (var c in _catalog.Current.Connections.Where(x => x.Format == ProviderFormat.OpenAICompatible))
                 Connections.Add(new ConnectionOption(c.Id, c.Name));
             SelectedConnection = Connections.FirstOrDefault(c => c.Id == selectedId);
         }
@@ -305,6 +309,7 @@ public sealed partial class ImageGenerationViewModel : ObservableObject
         {
             _loading = wasLoading;
         }
+        OnPropertyChanged(nameof(HasNoCompatibleConnection));
         OnPropertyChanged(nameof(Summary));
     }
 }

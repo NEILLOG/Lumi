@@ -31,6 +31,7 @@
             <ComboBox.ItemTemplate><DataTemplate x:DataType="vm:ConnectionOption"><TextBlock Text="{Binding Name}" /></DataTemplate></ComboBox.ItemTemplate>
           </ComboBox>
         </ctl:FormField>
+        <TextBlock Classes="muted" Text="{x:Static res:Strings.ImageGen_NoCompatibleConnection}" IsVisible="{Binding HasNoCompatibleConnection}" TextWrapping="Wrap" />
 
         <!-- 模型 ID：可編輯下拉＋重新整理；說明列顯示可用模型數或取不到的原因 -->
         <ctl:FormField x:Name="ImageModelIdField" Label="{x:Static res:Strings.ImageGen_ModelId}" Requirement="Required"

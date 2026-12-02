@@ -165,8 +165,16 @@
                                  FontSize="{DynamicResource LumiFontSizeCaption}" TextTrimming="CharacterEllipsis" />
                     </StackPanel>
 
-                    <TextBlock Grid.Column="1" Text="{Binding TimeText}" Classes="muted" FontSize="{DynamicResource LumiFontSizeCaption}"
-                               VerticalAlignment="Center" Margin="8,0,0,0" IsVisible="{Binding !IsEditing}" />
+                    <!-- 有研究本（FT-11）：圖示在時間前面，Tooltip 與無障礙名稱「有研究本」 -->
+                    <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="4" Margin="8,0,0,0" VerticalAlignment="Center"
+                                IsVisible="{Binding !IsEditing}">
+                      <ctl:LumiIcon Data="{StaticResource LumiIconNotebook}" Size="14" Foreground="{DynamicResource LumiTextMutedBrush}"
+                                    VerticalAlignment="Center" IsVisible="{Binding HasContextNote}"
+                                    ToolTip.Tip="{x:Static res:Strings.History_HasContextNote}"
+                                    AutomationProperties.Name="{x:Static res:Strings.History_HasContextNote}" />
+                      <TextBlock Text="{Binding TimeText}" Classes="muted" FontSize="{DynamicResource LumiFontSizeCaption}"
+                                 VerticalAlignment="Center" />
+                    </StackPanel>
 
                     <Button Grid.Column="2" Classes="tertiary row-more" Margin="4,0,0,0" IsTabStop="False"
                             IsVisible="{Binding !IsEditing}"

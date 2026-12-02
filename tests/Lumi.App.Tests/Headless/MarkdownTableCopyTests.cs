@@ -3,6 +3,8 @@ using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
 using Avalonia.Interactivity;
+using Avalonia.Media;
+using Avalonia.Styling;
 using Avalonia.VisualTree;
 using Lumi.App.Markdown;
 using Lumi.App.Resources;
@@ -85,5 +87,44 @@ public class MarkdownTableCopyTests
 
         Assert.Equal(table, copiedMarkdown);
         Assert.Equal("A\tB\n1\t", copiedText);
+    }
+
+    [AvaloniaFact]
+    public void TableCopyButton_UsesTertiarySmall_NotCodeCopyStyle()
+    {
+        var (view, _) = Show("| A | B |\n| --- | --- |\n| 1 | 2 |");
+
+        var button = view.GetVisualDescendants().OfType<Button>()
+            .Single(b => AutomationProperties.GetName(b) == Strings.Markdown_CopyTableTip);
+
+        Assert.Contains("tertiary", button.Classes);
+        Assert.Contains("small", button.Classes);
+        Assert.DoesNotContain("md-copy", button.Classes);
+    }
+
+    [AvaloniaFact]
+    public void CodeBlockCopyButton_StillUsesMdCopy()
+    {
+        var (view, _) = Show("```csharp\nvar x = 1;\n```");
+
+        var button = view.GetVisualDescendants().OfType<Button>().Single(b => b.Classes.Contains("md-copy"));
+
+        Assert.DoesNotContain("tertiary", button.Classes);
+        Assert.DoesNotContain("small", button.Classes);
+    }
+
+    [AvaloniaFact]
+    public void TableBorders_UseStrongBorderBrush()
+    {
+        var view = new MarkdownView { Services = new MarkdownServices(_ => Task.CompletedTask, _ => Task.CompletedTask), Markdown = "| A | B |\n| --- | --- |\n| 1 | 2 |" };
+        var window = new Window { Width = 640, Height = 1600, RequestedThemeVariant = ThemeVariant.Light, Content = view };
+        window.Show();
+        view.Flush();
+        window.UpdateLayout();
+
+        Assert.True(Application.Current!.TryGetResource("LumiBorderStrongBrush", ThemeVariant.Light, out var expected));
+        var cells = view.GetVisualDescendants().OfType<Border>().Where(b => b.Classes.Contains("md-cell")).ToList();
+        Assert.NotEmpty(cells);
+        Assert.All(cells, cell => Assert.Same(expected, cell.BorderBrush));
     }
 }
