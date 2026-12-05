@@ -237,6 +237,31 @@ public class ContextBarViewModelTests
         Assert.False(rig.Bar.HasItems);
     }
 
+    [Fact]
+    public async Task PasteImage_WhileResponding_WithAnImage_ShowsWhyAndDoesNotPasteItAsText()
+    {
+        var rig = await Rig.CreateAsync();
+        rig.Clipboard.Image = new ClipboardImage([1, 2, 3], "image/png");
+        rig.Bar.IsLocked = true;
+
+        var handled = await rig.Bar.PasteImageAsync();
+
+        Assert.True(handled);   // 不要退回貼文字
+        Assert.Equal(Strings.Context_PasteImageWhileResponding, rig.Bar.Notice);
+        Assert.False(rig.Bar.HasItems);
+        Assert.Empty(rig.Attachments.Files);
+    }
+
+    [Fact]
+    public async Task PasteImage_WhileResponding_WithTextOnly_IsNotHandled_SoTextPasteProceeds()
+    {
+        var rig = await Rig.CreateAsync();
+        rig.Bar.IsLocked = true;
+
+        Assert.False(await rig.Bar.PasteImageAsync());
+        Assert.False(rig.Bar.HasNotice);
+    }
+
     // ---- 狀態與說明文字 ----
 
     [Theory]

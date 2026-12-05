@@ -225,6 +225,7 @@ public static class Strings
     public static string Context_RemovedSentNote => Get(nameof(Context_RemovedSentNote));
     public static string Context_NotFoundFormat => Get(nameof(Context_NotFoundFormat));
     public static string Context_PastedImageName => Get(nameof(Context_PastedImageName));
+    public static string Context_PasteImageWhileResponding => Get(nameof(Context_PasteImageWhileResponding));
     public static string Composer_SendHint => Get(nameof(Composer_SendHint));
     public static string Composer_RespondingHint => Get(nameof(Composer_RespondingHint));
     public static string Composer_AddBlocked => Get(nameof(Composer_AddBlocked));

@@ -206,6 +206,7 @@
   <data name="Context_RemovedSentNote" xml:space="preserve"><value>已從範圍移除；模型之前看過的內容仍在這則對話裡</value></data>
   <data name="Context_NotFoundFormat" xml:space="preserve"><value>找不到：{0}</value></data>
   <data name="Context_PastedImageName" xml:space="preserve"><value>貼上的截圖 {0}</value></data>
+  <data name="Context_PasteImageWhileResponding" xml:space="preserve"><value>Lumi 正在回應，回應結束後再貼上圖片。</value></data>
   <data name="Composer_SendHint" xml:space="preserve"><value>Enter 傳送 · Shift + Enter 換行</value></data>
   <data name="Composer_RespondingHint" xml:space="preserve"><value>回應結束後才能送出，期間不能更改上下文</value></data>
   <data name="Composer_AddBlocked" xml:space="preserve"><value>回應中，暫時無法加入</value></data>
