@@ -237,7 +237,7 @@
               <TextBlock x:Name="SendHint" IsVisible="{Binding ShowSendHint}" Classes="muted" Text="{x:Static res:Strings.Composer_SendHint}"
                          TextTrimming="CharacterEllipsis" />
             </Border>
-            <TextBlock x:Name="RespondingHint" IsVisible="{Binding IsResponding}" Classes="muted" Text="{x:Static res:Strings.Composer_RespondingHint}"
+            <TextBlock x:Name="RespondingHint" IsVisible="{Binding ShowStopButton}" Classes="muted" Text="{x:Static res:Strings.Composer_RespondingHint}"
                        TextTrimming="CharacterEllipsis" />
           </Panel>
 
@@ -247,7 +247,7 @@
                     Command="{Binding SendCommand}">
               <ctl:LumiIcon Data="{StaticResource LumiIconArrowUp}" Size="18" />
             </Button>
-            <Button x:Name="StopButton" IsVisible="{Binding IsResponding}" Classes="round stop"
+            <Button x:Name="StopButton" IsVisible="{Binding ShowStopButton}" Classes="round stop"
                     ToolTip.Tip="{x:Static res:Strings.Workbench_Stop}" AutomationProperties.Name="{x:Static res:Strings.Workbench_Stop}"
                     Command="{Binding StopCommand}">
               <ctl:LumiIcon Data="{StaticResource LumiIconSquare}" Size="14" />

@@ -67,6 +67,6 @@ public sealed class ToolGroupTests
         // create_scheduled_prompt（建立排程要每次確認，M24）、save_skill（永久寫入指示，和 memory_save 同理，M29）、run_command（執行指令每次都問，M31）、outlook_mail_send（寄出信件每次都問）
         var names = BuiltinDescriptors().Where(d => !d.CanAlwaysAllow).Select(d => d.Name).Order(StringComparer.Ordinal).ToList();
 
-        Assert.Equal(["browser_upload", "browser_wait_for_user", "create_scheduled_prompt", "memory_save", "outlook_mail_send", "run_command", "save_skill"], names);
+        Assert.Equal(["ask_user", "browser_upload", "browser_wait_for_user", "create_scheduled_prompt", "memory_save", "outlook_mail_send", "run_command", "save_skill"], names);
     }
 }

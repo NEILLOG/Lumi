@@ -29,13 +29,13 @@ public sealed record AskUserArgs(
 public sealed class AskUserTool : ToolBase<AskUserArgs>
 {
     /// <summary>工具名稱。</summary>
-    public const string Name = "ask_user";
+    public const string AskUserToolName = "ask_user";
 
     private const int MaxTargetLength = 40;
     private const int MaxSummaryLength = 40;
 
     public override ToolDescriptor Descriptor { get; } = new(
-        Name, "問你問題",
+        AskUserToolName, "問你問題",
         "需要使用者做選擇、或缺少關鍵資訊才能繼續時，丟出 1～4 題選擇題讓使用者點選（每題 2～4 個選項，可以複選；系統會自動加上「其他」讓使用者自己輸入）。"
         + "只在真的需要時用，能自己判斷的就不要問；問完等結果再繼續。",
         ToolPermission.ReadOnly, ToolModes.Workbench, TimeSpan.FromSeconds(5),

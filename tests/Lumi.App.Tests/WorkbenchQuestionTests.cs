@@ -56,6 +56,23 @@ public class WorkbenchQuestionTests
     }
 
     [Fact]
+    public void WhileQuestionPending_SendButtonReplacesStop()
+    {
+        var rig = CreateRig();
+        var vm = rig.Vm;
+
+        rig.Session.StartRun();
+        Assert.False(vm.ShowSendButton);
+        Assert.True(vm.ShowStopButton);
+
+        rig.Session.Emit(Started("q1", "ask_user"));
+        rig.Session.Emit(new ApprovalRequired(QuestionRequest("q1")));
+
+        Assert.True(vm.ShowSendButton);
+        Assert.False(vm.ShowStopButton);
+    }
+
+    [Fact]
     public void WhileOtherApprovalPending_CannotSend()
     {
         var rig = CreateRig();

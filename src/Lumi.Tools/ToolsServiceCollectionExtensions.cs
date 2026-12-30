@@ -45,6 +45,7 @@ public static class ToolsServiceCollectionExtensions
         services.AddLumiTool<SearchTool>();
         services.AddLumiTool<ReadDocumentTool>();
         services.AddLumiTool<ShowDetailsTool>();
+        services.AddLumiTool<AskUserTool>();   // 問題卡（FT-09）：只在工作台，排程執行時直接回「使用者不在」
         services.AddLumiTool<WriteFileTool>();
         services.AddLumiTool<OverwriteFileTool>();
         services.AddLumiTool<CopyFileTool>();

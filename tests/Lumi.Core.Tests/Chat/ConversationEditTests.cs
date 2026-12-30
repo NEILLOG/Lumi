@@ -25,10 +25,14 @@ public class ConversationEditTests
 
         public List<string> Calls { get; } = [];
 
+        /// <summary>第一次被呼叫時完成（ConversationService 在背景 Task.Run 呼叫標題產生器，測試要等它）。</summary>
+        public TaskCompletionSource FirstCall { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
         public Task GenerateAsync(string conversationId, string userText, string fallbackTitle, ChatMode mode, CancellationToken ct = default)
         {
             lock (Calls)
                 Calls.Add(userText);
+            FirstCall.TrySetResult();
             return Task.CompletedTask;
         }
     }
@@ -99,6 +103,7 @@ public class ConversationEditTests
         var service = Service(Rounds("a1", "新回答"), store, titler: titler);
         var conversation = await store.CreateAsync("新對話");
         await Collect(service.SendAsync(conversation.Id, "第一個問題"));
+        await titler.FirstCall.Task.WaitAsync(TimeSpan.FromSeconds(5));   // 標題產生器在背景執行
         Assert.Equal("第一個問題", store.Get(conversation.Id).Title);
         Assert.Single(titler.Calls);
 
@@ -169,6 +174,7 @@ public class ConversationEditTests
         var conversation = await store.CreateAsync("新對話");
 
         await Collect(service.SendAsync(conversation.Id, "第一個問題"));
+        await titler.FirstCall.Task.WaitAsync(TimeSpan.FromSeconds(5));   // 標題產生器在背景執行
 
         Assert.Equal("第一個問題", store.Get(conversation.Id).Title);
         Assert.Equal(["第一個問題"], titler.Calls);

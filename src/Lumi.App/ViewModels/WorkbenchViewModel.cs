@@ -703,6 +703,9 @@ public partial class WorkbenchViewModel : ObservableObject, IHistoryHost
         if (e.PropertyName == nameof(ToolCardViewModel.ShowQuestionConfirm))
         {
             OnPropertyChanged(nameof(IsAwaitingAnswer));
+            OnPropertyChanged(nameof(ShowSendButton));
+            OnPropertyChanged(nameof(ShowSendHint));
+            OnPropertyChanged(nameof(ShowStopButton));
             SendCommand.NotifyCanExecuteChanged();
         }
     }
@@ -765,7 +768,11 @@ public partial class WorkbenchViewModel : ObservableObject, IHistoryHost
     public string MicTip => Voice.DisabledReasonFor(VoiceOrigin.Workbench) ?? Strings.Composer_Mic;
 
     /// <summary>送出鈕與提示文字：語音進行中隱藏（版面不動，不會誤送）。</summary>
-    public bool ShowSendButton => !IsResponding && !IsVoiceActive;
+    /// <summary>送出鍵：沒有回應進行中，或問題卡正在等使用者（直接打字＝略過，FT-09 D9）。</summary>
+    public bool ShowSendButton => (!IsResponding || IsAwaitingAnswer) && !IsVoiceActive;
+
+    /// <summary>停止鍵：回應進行中、而且不是問題卡在等使用者（這時送出鍵取代停止鍵；不想回答可以按卡片的「略過」）。</summary>
+    public bool ShowStopButton => IsResponding && !IsAwaitingAnswer;
 
     public bool ShowSendHint => ShowSendButton;
 
@@ -907,6 +914,7 @@ public partial class WorkbenchViewModel : ObservableObject, IHistoryHost
         OnPropertyChanged(nameof(MicTip));
         OnPropertyChanged(nameof(ShowSendButton));
         OnPropertyChanged(nameof(ShowSendHint));
+        OnPropertyChanged(nameof(ShowStopButton));
         OnPropertyChanged(nameof(VoiceTimeText));
         OnPropertyChanged(nameof(VoiceStatusText));
         OnPropertyChanged(nameof(VoiceLevel));

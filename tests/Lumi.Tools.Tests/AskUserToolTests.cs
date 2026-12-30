@@ -189,8 +189,8 @@ public sealed class AskUserToolTests
     {
         var d = Tool.Descriptor;
 
-        Assert.Equal("ask_user", AskUserTool.Name);
-        Assert.Equal(AskUserTool.Name, d.Name);
+        Assert.Equal("ask_user", AskUserTool.AskUserToolName);
+        Assert.Equal(AskUserTool.AskUserToolName, d.Name);
         Assert.Equal(ToolPermission.ReadOnly, d.Permission);
         Assert.Equal(ToolModes.Workbench, d.Modes);
         Assert.Equal(ToolGroups.General, d.Group);
