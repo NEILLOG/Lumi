@@ -155,63 +155,74 @@ public sealed class ConversationService
         Begin(conversationId);
         try
         {
-            await EnsureCanAdvanceAsync(conversationId, ct).ConfigureAwait(false);
-            var branch = await _branches.GetAsync(conversationId, ct).ConfigureAwait(false);
-            var existing = await _store.GetMessagesAsync(conversationId, ct).ConfigureAwait(false);
-
-            // 還沒送出的上下文項目：把「現在」的內容拍成快照，和使用者的文字一起存成同一則訊息，之後不再重複送（M4 的 Q1）
-            var pending = (await _contextStore.GetAsync(conversationId, ct).ConfigureAwait(false)).Where(i => i.IsPending).ToList();
-            var attachments = pending.Count == 0
-                ? ContextAttachments.None
-                : await _attachmentBuilder.BuildAsync(pending, ct).ConfigureAwait(false);
-
-            // 近況清單（M26）：新對話的第一則、工作台、非排程、設定開啟時才帶入；支線不帶（M36 4.3）。
-            // 要在存使用者訊息之前讀，這時目前對話還沒有訊息，ListAsync 不會列到它；失敗只記 log，這則就不帶（D9）
-            var digest = existing.Count == 0 && branch is null && mode == ChatMode.Workbench && options?.Run is null && _catalog.Current.Memory.RecentConversations
-                ? await BuildRecentDigestAsync(conversationId, ct).ConfigureAwait(false)
-                : null;
-
-            // 支線（M36 4.3 送出 2、3）：第一則帶出處；已帶回、還沒交出的下一層摘要（主線也一樣，帶回的摘要交給上一層的下一則訊息）
-            IReadOnlyList<Branch> deliverable = await _branches.ListUndeliveredAsync(conversationId, ct).ConfigureAwait(false);
-
-            List<ContentBlock> content = digest is null ? [] : [digest];
-            if (branch is not null && existing.Count == 0)
-                content.Add(BranchBlocks.Origin(branch, TimeZoneInfo.Local));
-            foreach (var child in deliverable)
-            {
-                var childTitle = (await _store.GetConversationAsync(child.ConversationId, ct).ConfigureAwait(false))?.Title ?? BranchLimits.DefaultTitle;
-                content.Add(BranchBlocks.Summary(child, childTitle));
-            }
-            content.AddRange(attachments.Blocks);
-            content.Add(new TextBlock(userText));
-            var userMessage = new ChatMessage(ChatMessage.NewId(), ChatRole.User, content, DateTimeOffset.UtcNow);
-            await _store.AppendMessageAsync(conversationId, userMessage, ct).ConfigureAwait(false);
-            if (deliverable.Count > 0)
-            {
-                // 訊息已經存好：標記不受取消影響，否則下一則會再帶一次摘要
-                await _branches.MarkDeliveredAsync(deliverable.Select(c => c.ConversationId).ToList(), userMessage.Id, CancellationToken.None).ConfigureAwait(false);
-            }
-            if (attachments.ItemIds.Count > 0)
-            {
-                // 訊息已經存好：標記不受取消影響，否則下次會把同樣的內容再帶一次
-                await _contextStore.MarkEmbeddedAsync(conversationId, attachments.ItemIds, userMessage.Id, CancellationToken.None).ConfigureAwait(false);
-            }
-            if (existing.Count == 0)
-            {
-                // 先用原文當標題；一般對話再在背景請模型取一個容易辨識的（排程自己有名稱，不產生）。不等它，不影響回應
-                var title = MakeTitle(userText);
-                await _store.RenameAsync(conversationId, title, ct).ConfigureAwait(false);
-                if (options?.Run is null)
-                    _ = Task.Run(() => _titler.GenerateAsync(conversationId, userText, title, mode, CancellationToken.None), CancellationToken.None);
-            }
-
-            await foreach (var chatEvent in RunTurnAsync(conversationId, mode, ct, options).ConfigureAwait(false))
+            await foreach (var chatEvent in SendBodyAsync(conversationId, userText, mode, options, retitle: true, ct).ConfigureAwait(false))
                 yield return chatEvent;
         }
         finally
         {
             End(conversationId);
         }
+    }
+
+    /// <summary>
+    /// 送出的本體（不含 Begin／End）：存使用者訊息，再串流回應。<paramref name="retitle"/> 為 false 時第一則也不改標題、不請標題模型（FT-04 編輯重送，標題不變）。
+    /// </summary>
+    private async IAsyncEnumerable<ChatEvent> SendBodyAsync(
+        string conversationId, string userText, ChatMode mode, ConversationRunOptions? options, bool retitle,
+        [EnumeratorCancellation] CancellationToken ct)
+    {
+        await EnsureCanAdvanceAsync(conversationId, ct).ConfigureAwait(false);
+        var branch = await _branches.GetAsync(conversationId, ct).ConfigureAwait(false);
+        var existing = await _store.GetMessagesAsync(conversationId, ct).ConfigureAwait(false);
+
+        // 還沒送出的上下文項目：把「現在」的內容拍成快照，和使用者的文字一起存成同一則訊息，之後不再重複送（M4 的 Q1）
+        var pending = (await _contextStore.GetAsync(conversationId, ct).ConfigureAwait(false)).Where(i => i.IsPending).ToList();
+        var attachments = pending.Count == 0
+            ? ContextAttachments.None
+            : await _attachmentBuilder.BuildAsync(pending, ct).ConfigureAwait(false);
+
+        // 近況清單（M26）：新對話的第一則、工作台、非排程、設定開啟時才帶入；支線不帶（M36 4.3）。
+        // 要在存使用者訊息之前讀，這時目前對話還沒有訊息，ListAsync 不會列到它；失敗只記 log，這則就不帶（D9）
+        var digest = existing.Count == 0 && branch is null && mode == ChatMode.Workbench && options?.Run is null && _catalog.Current.Memory.RecentConversations
+            ? await BuildRecentDigestAsync(conversationId, ct).ConfigureAwait(false)
+            : null;
+
+        // 支線（M36 4.3 送出 2、3）：第一則帶出處；已帶回、還沒交出的下一層摘要（主線也一樣，帶回的摘要交給上一層的下一則訊息）
+        IReadOnlyList<Branch> deliverable = await _branches.ListUndeliveredAsync(conversationId, ct).ConfigureAwait(false);
+
+        List<ContentBlock> content = digest is null ? [] : [digest];
+        if (branch is not null && existing.Count == 0)
+            content.Add(BranchBlocks.Origin(branch, TimeZoneInfo.Local));
+        foreach (var child in deliverable)
+        {
+            var childTitle = (await _store.GetConversationAsync(child.ConversationId, ct).ConfigureAwait(false))?.Title ?? BranchLimits.DefaultTitle;
+            content.Add(BranchBlocks.Summary(child, childTitle));
+        }
+        content.AddRange(attachments.Blocks);
+        content.Add(new TextBlock(userText));
+        var userMessage = new ChatMessage(ChatMessage.NewId(), ChatRole.User, content, DateTimeOffset.UtcNow);
+        await _store.AppendMessageAsync(conversationId, userMessage, ct).ConfigureAwait(false);
+        if (deliverable.Count > 0)
+        {
+            // 訊息已經存好：標記不受取消影響，否則下一則會再帶一次摘要
+            await _branches.MarkDeliveredAsync(deliverable.Select(c => c.ConversationId).ToList(), userMessage.Id, CancellationToken.None).ConfigureAwait(false);
+        }
+        if (attachments.ItemIds.Count > 0)
+        {
+            // 訊息已經存好：標記不受取消影響，否則下次會把同樣的內容再帶一次
+            await _contextStore.MarkEmbeddedAsync(conversationId, attachments.ItemIds, userMessage.Id, CancellationToken.None).ConfigureAwait(false);
+        }
+        if (retitle && existing.Count == 0)
+        {
+            // 先用原文當標題；一般對話再在背景請模型取一個容易辨識的（排程自己有名稱，不產生）。不等它，不影響回應
+            var title = MakeTitle(userText);
+            await _store.RenameAsync(conversationId, title, ct).ConfigureAwait(false);
+            if (options?.Run is null)
+                _ = Task.Run(() => _titler.GenerateAsync(conversationId, userText, title, mode, CancellationToken.None), CancellationToken.None);
+        }
+
+        await foreach (var chatEvent in RunTurnAsync(conversationId, mode, ct, options).ConfigureAwait(false))
+            yield return chatEvent;
     }
 
     /// <summary>
@@ -278,11 +289,35 @@ public sealed class ConversationService
         string conversationId, int userMessageIndex, string userText,
         [EnumeratorCancellation] CancellationToken ct = default, ChatMode mode = ChatMode.Workbench)
     {
-        await Task.CompletedTask.ConfigureAwait(false);
-        throw new NotImplementedException("TODO(包B)");
-#pragma warning disable CS0162
-        yield break;
-#pragma warning restore CS0162
+        ArgumentException.ThrowIfNullOrWhiteSpace(userText);
+        Begin(conversationId);
+        try
+        {
+            await EnsureCanAdvanceAsync(conversationId, ct).ConfigureAwait(false);
+
+            // 沒有可用的模型時，不要先把使用者訊息和之後的回答刪掉（照 RegenerateAsync）
+            if (ResolveModel() is null)
+            {
+                yield return new Failed(new ChatFailure(ChatFailureKind.ModelNotConfigured, NoModelMessage, Retryable: false));
+                yield break;
+            }
+
+            var history = await _store.GetMessagesAsync(conversationId, ct).ConfigureAwait(false);
+            var userMessages = history.Where(m => m.Role == ChatRole.User).ToList();
+            if (userMessageIndex < 0 || userMessageIndex >= userMessages.Count)
+                throw new InvalidOperationException("找不到要編輯的訊息。");
+            var target = userMessages[userMessageIndex];
+
+            // 截斷不受取消影響：要嘛全部移除、要嘛不動（同一個交易）
+            await _store.TruncateFromAsync(conversationId, target.Id, CancellationToken.None).ConfigureAwait(false);
+
+            await foreach (var chatEvent in SendBodyAsync(conversationId, userText, mode, null, retitle: false, ct).ConfigureAwait(false))
+                yield return chatEvent;
+        }
+        finally
+        {
+            End(conversationId);
+        }
     }
 
     /// <summary>

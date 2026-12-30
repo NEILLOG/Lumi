@@ -186,6 +186,64 @@ public sealed class SqliteConversationStore : IConversationStore, IConversationC
         return await command.ExecuteNonQueryAsync(ct).ConfigureAwait(false) > 0;
     }
 
+    /// <summary>
+    /// 截斷（FT-04，fx-batch5 D2）：同一個交易裡依序處理。①找出這則的 seq（找不到就回空清單）；②收集要移除的 id；
+    /// ③刪掉 seq ≥ 這則的訊息；④刪掉 upto_seq ≥ 這則 seq 的整理紀錄；⑤at_seq ≥ 這則 seq 的改成 seq − 1；
+    /// ⑥被移除訊息帶過的上下文項目改回待送出；⑦交在被移除訊息上的支線摘要改回還沒交出。不改 conversations.updated_at、不動 request_usage。
+    /// </summary>
+    public async Task<IReadOnlyList<string>> TruncateFromAsync(string conversationId, string messageId, CancellationToken ct = default)
+    {
+        await using var connection = await OpenAsync(ct).ConfigureAwait(false);
+        await using var transaction = (SqliteTransaction)await connection.BeginTransactionAsync(ct).ConfigureAwait(false);
+
+        long seq;
+        await using (var find = connection.CreateCommand())
+        {
+            find.Transaction = transaction;
+            find.CommandText = "SELECT seq FROM messages WHERE id = $id AND conversation_id = $conversation;";
+            find.Parameters.AddWithValue("$id", messageId);
+            find.Parameters.AddWithValue("$conversation", conversationId);
+            if (await find.ExecuteScalarAsync(ct).ConfigureAwait(false) is not long found)
+                return [];
+            seq = found;
+        }
+
+        var removed = new List<string>();
+        await using (var select = connection.CreateCommand())
+        {
+            select.Transaction = transaction;
+            select.CommandText = "SELECT id FROM messages WHERE conversation_id = $conversation AND seq >= $seq ORDER BY seq;";
+            select.Parameters.AddWithValue("$conversation", conversationId);
+            select.Parameters.AddWithValue("$seq", seq);
+            await using var reader = await select.ExecuteReaderAsync(ct).ConfigureAwait(false);
+            while (await reader.ReadAsync(ct).ConfigureAwait(false))
+                removed.Add(reader.GetString(0));
+        }
+
+        // 上下文項目與支線摘要要在刪訊息之前改：用子查詢找被移除的訊息，不受參數數量上限影響
+        await using (var command = connection.CreateCommand())
+        {
+            command.Transaction = transaction;
+            command.CommandText = """
+                UPDATE conversation_context SET embedded_in_message_id = NULL
+                  WHERE conversation_id = $conversation AND embedded_in_message_id IN
+                    (SELECT id FROM messages WHERE conversation_id = $conversation AND seq >= $seq);
+                UPDATE conversation_branches SET delivered_message_id = NULL
+                  WHERE parent_id = $conversation AND delivered_message_id IN
+                    (SELECT id FROM messages WHERE conversation_id = $conversation AND seq >= $seq);
+                DELETE FROM messages WHERE conversation_id = $conversation AND seq >= $seq;
+                DELETE FROM conversation_compactions WHERE conversation_id = $conversation AND upto_seq >= $seq;
+                UPDATE conversation_compactions SET at_seq = $seq - 1 WHERE conversation_id = $conversation AND at_seq >= $seq;
+                """;
+            command.Parameters.AddWithValue("$conversation", conversationId);
+            command.Parameters.AddWithValue("$seq", seq);
+            await command.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
+        }
+
+        await transaction.CommitAsync(ct).ConfigureAwait(false);
+        return removed;
+    }
+
     public async Task<IReadOnlyList<ChatMessage>> GetMessagesAsync(string conversationId, CancellationToken ct = default)
     {
         await using var connection = await OpenAsync(ct).ConfigureAwait(false);
