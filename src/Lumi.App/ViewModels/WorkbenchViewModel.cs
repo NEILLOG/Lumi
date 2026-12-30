@@ -336,8 +336,8 @@ public partial class WorkbenchViewModel : ObservableObject, IHistoryHost
     private string _inputText = "";
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(ShowSwitchBlockedHint), nameof(CanSwitchModel), nameof(IsViewOnly), nameof(SpriteModeTip), nameof(ModelCapsuleTip), nameof(AddFileTip), nameof(AddFolderTip), nameof(CanCompactAndContinue), nameof(InputEnabled))]
-    [NotifyCanExecuteChangedFor(nameof(SendCommand), nameof(StopCommand), nameof(RetryCommand), nameof(RegenerateCommand), nameof(EnterSpriteModeCommand), nameof(CompactAndContinueCommand))]
+    [NotifyPropertyChangedFor(nameof(ShowSwitchBlockedHint), nameof(CanSwitchModel), nameof(IsViewOnly), nameof(SpriteModeTip), nameof(ModelCapsuleTip), nameof(AddFileTip), nameof(AddFolderTip), nameof(CanCompactAndContinue), nameof(InputEnabled), nameof(EditTip))]
+    [NotifyCanExecuteChangedFor(nameof(SendCommand), nameof(StopCommand), nameof(RetryCommand), nameof(RegenerateCommand), nameof(EnterSpriteModeCommand), nameof(CompactAndContinueCommand), nameof(StartEditCommand), nameof(ResendEditedCommand))]
     private bool _isResponding;
 
     /// <summary>

@@ -266,6 +266,9 @@ internal static class SqliteSchema
         CREATE INDEX ix_conversation_branches_parent ON conversation_branches(parent_id, created_at);
         CREATE INDEX ix_conversation_branches_root ON conversation_branches(root_id, created_at);
         """,
+
+        // 16：釘選對話（FT-10）。pinned_at 存 UTC 固定格式；NULL＝沒有釘選。
+        "ALTER TABLE conversations ADD COLUMN pinned_at TEXT;",
     ];
 
     public static int LatestVersion => Migrations.Length;

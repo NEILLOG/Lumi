@@ -80,6 +80,21 @@ internal sealed class FakeChatSession : IChatSession
     public Task<ChatRunResult> RetryAsync(CancellationToken ct = default) => throw new NotSupportedException();
     public Task<ChatRunResult> RegenerateAsync(CancellationToken ct = default) => throw new NotSupportedException();
     public Task<CompactionResult> CompactAsync(CancellationToken ct = default) => throw new NotSupportedException();
+
+    /// <summary>被要求的編輯後重送（FT-04）：第幾則使用者訊息與新的文字，依序。</summary>
+    public List<(int Index, string Text)> Edits { get; } = [];
+
+    /// <summary>記下編輯請求，發出 RunStarted（Edit）再馬上結束，回傳成功的結果。</summary>
+    public Task<ChatRunResult> EditAndResendAsync(int userMessageIndex, string text, CancellationToken ct = default)
+    {
+        Edits.Add((userMessageIndex, text));
+        IsResponding = true;
+        RunStarted?.Invoke(this, new RunStartedArgs(ConversationId!, ActiveMode, ChatRunKind.Edit, text));
+        var result = new ChatRunResult(ConversationId!, null, false, false);
+        IsResponding = false;
+        RunFinished?.Invoke(this, new RunFinishedArgs(result));
+        return Task.FromResult(result);
+    }
     public void Stop() { }
     public Task StopAndWaitAsync() => Task.CompletedTask;
     public bool TrySetMode(ChatMode mode) => false;

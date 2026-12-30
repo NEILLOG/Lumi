@@ -97,7 +97,41 @@ public interface IConversationStore
     /// <returns>有移除回 true；對話本來就沒有訊息回 false。</returns>
     Task<bool> RemoveLastMessageAsync(string conversationId, CancellationToken ct = default);
 
+    /// <summary>
+    /// 從指定的訊息（含）起，移除它和之後的所有訊息（FT-04 編輯後重送）。只從尾端移除，前面的訊息不變（agent.md 第 7 節）。
+    /// 同一個交易裡：刪掉 <c>upto_seq</c> ≥ 這則 seq 的整理紀錄、<c>at_seq</c> ≥ 這則 seq 的改成 seq − 1；
+    /// 被移除的訊息帶過的上下文項目改回待送出；交在被移除訊息上的支線摘要改回還沒交出（fx-batch5 D2）。
+    /// 回傳被移除的訊息 id（由舊到新）；找不到這則訊息回空清單、什麼都不做。
+    /// 預設只逐則從尾端移除訊息；真的存檔的實作要覆寫。
+    /// </summary>
+    async Task<IReadOnlyList<string>> TruncateFromAsync(string conversationId, string messageId, CancellationToken ct = default)
+    {
+        var messages = await GetMessagesAsync(conversationId, ct).ConfigureAwait(false);
+        var index = -1;
+        for (var i = 0; i < messages.Count; i++)
+        {
+            if (messages[i].Id == messageId)
+            {
+                index = i;
+                break;
+            }
+        }
+        if (index < 0)
+            return [];
+        var removed = messages.Skip(index).Select(m => m.Id).ToList();
+        for (var i = 0; i < removed.Count; i++)
+            await RemoveLastMessageAsync(conversationId, ct).ConfigureAwait(false);
+        return removed;
+    }
+
     Task RenameAsync(string conversationId, string title, CancellationToken ct = default);
+
+    /// <summary>已釘選、有訊息的一般對話，依釘選時間由新到舊（FT-10）。預設空清單。</summary>
+    Task<IReadOnlyList<Conversation>> ListPinnedAsync(CancellationToken ct = default) =>
+        Task.FromResult<IReadOnlyList<Conversation>>([]);
+
+    /// <summary>釘選（記下現在的時間）或取消釘選（FT-10）。只有一般對話可以釘選；不改更新時間。對話不存在或不是一般對話回 false。預設回 false。</summary>
+    Task<bool> SetPinnedAsync(string conversationId, bool pinned, CancellationToken ct = default) => Task.FromResult(false);
 
     /// <summary>
     /// 依 id 取一則對話（不論有沒有訊息）；不存在回 null。小精靈專屬對話（M22）要確認 id 還對得到。

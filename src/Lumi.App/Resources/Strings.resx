@@ -1468,4 +1468,26 @@
   <data name="Sprite_DismissError" xml:space="preserve"><value>關閉</value></data>
   <data name="Markdown_CopyTable" xml:space="preserve"><value>複製表格</value></data>
   <data name="Markdown_CopyTableTip" xml:space="preserve"><value>複製整個表格，可以直接貼到 Excel 或 Word</value></data>
+  <data name="Message_Edit" xml:space="preserve"><value>編輯</value></data>
+  <data name="Message_EditTip" xml:space="preserve"><value>修改這則訊息後重新送出</value></data>
+  <data name="Message_EditDisabledResponding" xml:space="preserve"><value>回應中，先按停止才能編輯</value></data>
+  <data name="Message_EditBoxName" xml:space="preserve"><value>編輯訊息</value></data>
+  <data name="Message_EditCancel" xml:space="preserve"><value>取消</value></data>
+  <data name="Message_EditResend" xml:space="preserve"><value>重新送出</value></data>
+  <data name="Message_EditConfirm" xml:space="preserve"><value>重新送出這則訊息？這則之後的對話會刪除，換成新的回答。已經執行過的動作（例如寫入的檔案、寄出的信）不會復原。</value></data>
+  <data name="Message_EditConfirmButton" xml:space="preserve"><value>刪除並重新送出</value></data>
+  <data name="Message_EditFailed" xml:space="preserve"><value>沒辦法重新送出，請再試一次。</value></data>
+  <data name="Question_Title" xml:space="preserve"><value>Lumi 想先問你</value></data>
+  <data name="Question_MultiHint" xml:space="preserve"><value>可以複選</value></data>
+  <data name="Question_Other" xml:space="preserve"><value>其他</value></data>
+  <data name="Question_OtherPlaceholder" xml:space="preserve"><value>自己輸入…</value></data>
+  <data name="Question_Submit" xml:space="preserve"><value>送出回答</value></data>
+  <data name="Question_Skip" xml:space="preserve"><value>略過</value></data>
+  <data name="Question_TypingHint" xml:space="preserve"><value>也可以不選，直接在下面的輸入框回覆。</value></data>
+  <data name="Question_Skipped" xml:space="preserve"><value>已略過</value></data>
+  <data name="History_Pin" xml:space="preserve"><value>釘選</value></data>
+  <data name="History_Unpin" xml:space="preserve"><value>取消釘選</value></data>
+  <data name="History_GroupPinned" xml:space="preserve"><value>已釘選</value></data>
+  <data name="History_PinnedTip" xml:space="preserve"><value>已釘選</value></data>
+  <data name="History_PinFailed" xml:space="preserve"><value>沒辦法變更釘選，請再試一次。</value></data>
 </root>

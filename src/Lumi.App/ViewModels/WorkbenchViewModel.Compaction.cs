@@ -15,7 +15,7 @@ public partial class WorkbenchViewModel
     /// <summary>正在整理（自動或手動的摘要呼叫進行中）：訊息區底部顯示「正在整理對話…」，送出、重試與重新產生停用。</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(CanCompactAndContinue))]
-    [NotifyCanExecuteChangedFor(nameof(SendCommand), nameof(RetryCommand), nameof(RegenerateCommand), nameof(CompactAndContinueCommand))]
+    [NotifyCanExecuteChangedFor(nameof(SendCommand), nameof(RetryCommand), nameof(RegenerateCommand), nameof(CompactAndContinueCommand), nameof(StartEditCommand), nameof(ResendEditedCommand))]
     private bool _isCompacting;
 
     /// <summary>整理失敗的提示（訊息區底部，不擋繼續送出）；按「知道了」、下一次整理開始或重讀對話時拿掉。</summary>

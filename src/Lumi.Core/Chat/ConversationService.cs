@@ -52,6 +52,9 @@ public sealed class ConversationService
     private const string InterruptedMessage = "對話被中斷，沒有取得這個工具的結果。";
     private const string StoppedMessage = "使用者已停止。";
     private const string DeniedMessage = "使用者拒絕執行";
+
+    /// <summary>問題卡（<c>ask_user</c>）被略過時給模型的結果（fx-batch5 D8）。</summary>
+    internal const string QuestionSkippedMessage = "使用者略過了這些問題，沒有回答。請依目前的資訊自己判斷，或在回答裡直接問。";
     private const string WrongModeMessage = "這個工具在目前模式不能使用。";
     private const string MemoryOffMessage = "長期記憶已在設定裡關閉，不能新增、修改或刪除記憶。";
     private const string UnavailableMessage = "這個工具目前無法使用。";
@@ -268,6 +271,21 @@ public sealed class ConversationService
     }
 
     /// <summary>
+    /// 編輯後重送（FT-04，fx-batch5 D1～D4）：移除第 <paramref name="userMessageIndex"/> 則使用者訊息（從 0 起算）和之後的所有訊息，
+    /// 再用 <paramref name="userText"/> 照一般送出的流程送出；標題不變。
+    /// </summary>
+    public async IAsyncEnumerable<ChatEvent> EditAndResendAsync(
+        string conversationId, int userMessageIndex, string userText,
+        [EnumeratorCancellation] CancellationToken ct = default, ChatMode mode = ChatMode.Workbench)
+    {
+        await Task.CompletedTask.ConfigureAwait(false);
+        throw new NotImplementedException("TODO(包B)");
+#pragma warning disable CS0162
+        yield break;
+#pragma warning restore CS0162
+    }
+
+    /// <summary>
     /// 支線（M36 E13）：上一層有進行中的下一層時，這則對話不能前進（送出、重試、重新產生）；這則本身是支線、已經結束時也不能送。
     /// 上一層一變，進行中支線的前綴就和存檔不一致（thinking 簽章會 400）。
     /// </summary>
@@ -408,7 +426,7 @@ public sealed class ConversationService
             var scope = _scopeFactory.Create(await _contextStore.GetAsync(conversationId, ct).ConfigureAwait(false));
             var memoryEnabled = _catalog.Current.Memory.Enabled;
             // 記憶工具也一律照送（同上：開關改變不能讓工具清單改變）；記憶關閉時執行會被擋下
-            var context = new ToolContext(conversationId, mode, _time, scope, ContextWindowTokens: model.Model.ContextWindow);
+            var context = new ToolContext(conversationId, mode, _time, scope, ContextWindowTokens: model.Model.ContextWindow, Unattended: options?.Run is not null);
 
             var history = await _store.GetMessagesAsync(conversationId, ct).ConfigureAwait(false);
             // 支線：由上而下（主線在前）每一層的訊息。主線套用它的整理狀態，支線本身沒有（4.3 第 1 點）
@@ -722,7 +740,10 @@ public sealed class ConversationService
                 ToolResultBlock block;
                 if (denied)
                 {
-                    block = new ToolResultBlock(use.Id, DeniedMessage, true, descriptor.DisplayName, preview.Target, "你已拒絕", 0, ToolApproval.Denied);
+                    // 問題卡按「略過」也是拒絕，但給模型的說法不同（fx-batch5 D8）
+                    block = preview.Question is not null
+                        ? new ToolResultBlock(use.Id, QuestionSkippedMessage, true, descriptor.DisplayName, preview.Target, "已略過", 0, ToolApproval.Denied)
+                        : new ToolResultBlock(use.Id, DeniedMessage, true, descriptor.DisplayName, preview.Target, "你已拒絕", 0, ToolApproval.Denied);
                 }
                 else
                 {
@@ -735,8 +756,11 @@ public sealed class ConversationService
                     using var toolCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
                     // 執行用的參數：使用者在確認卡改過的優先（M24）；建立排程的工具沒有修改時，拿掉模型自己填的授權（不可信）。
                     // 存檔的 tool_use 仍是模型原本的參數，不改
+                    // 問題卡（FT-09）同理：回答只能由確認卡帶回，模型自己填的 answers 拿掉
                     var runArguments = amendedArguments
-                        ?? (preview.Schedule is not null ? ScheduleToolFields.RemoveGrantedPermissions(use.InputJson) : use.InputJson);
+                        ?? (preview.Schedule is not null ? ScheduleToolFields.RemoveGrantedPermissions(use.InputJson)
+                            : preview.Question is not null ? UserQuestionFields.RemoveAnswers(use.InputJson)
+                            : use.InputJson);
                     var running = ToolExecutor.RunAsync(tool, runArguments, context with { Progress = progress }, _options.MaxResultChars, _logger, toolCts.Token);
                     try
                     {

@@ -37,6 +37,9 @@ public sealed record ToolApprovalRequest(
 
     /// <summary>執行指令的確認內容（M31）；不是 <c>run_command</c> 時是 null。</summary>
     public Commands.CommandProposal? Command => Preview.Command;
+
+    /// <summary>問題卡的內容（FT-09）；不是 <c>ask_user</c> 時是 null。</summary>
+    public UserQuestionProposal? Question => Preview.Question;
 }
 
 /// <summary>
