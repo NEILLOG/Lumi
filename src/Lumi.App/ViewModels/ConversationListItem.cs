@@ -48,6 +48,17 @@ public partial class ConversationListItem : ObservableObject
     [ObservableProperty]
     private bool _hasContextNote;
 
+    /// <summary>釘選中（FT-10）：時間前面顯示圖釘，清單把它放在「已釘選」區段。</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(PinMenuText))]
+    private bool _isPinned;
+
+    /// <summary>能不能釘選（FT-10）：小精靈的專屬對話固定在最上方，支線沒有釘選。選單與右鍵選單的釘選項目用它決定顯示與否。</summary>
+    public bool CanPin => !IsSprite && !IsBranch;
+
+    /// <summary>釘選選單的文字：沒釘選是「釘選」，已釘選是「取消釘選」。</summary>
+    public string PinMenuText => IsPinned ? Strings.History_Unpin : Strings.History_Pin;
+
     /// <summary>改名中：標題換成輸入框（<see cref="EditText"/>）。一次只有一列能改名。</summary>
     [ObservableProperty]
     private bool _isEditing;

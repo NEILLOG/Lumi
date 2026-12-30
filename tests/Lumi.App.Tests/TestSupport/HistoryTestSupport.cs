@@ -82,6 +82,18 @@ internal sealed class StaticListStore : IConversationStore
             return _items.Single(c => c.Id == id);
     }
 
+    // 釘選（FT-10）：id → 釘選時間。只有這個替身需要的部分；列表與搜尋的結果會帶 PinnedAt。
+    private readonly Dictionary<string, DateTimeOffset> _pinned = [];
+
+    /// <summary>釘選用的時間（測試可以指定，讓釘選順序固定）；null＝現在。</summary>
+    public Func<DateTimeOffset>? PinClock { get; set; }
+
+    /// <summary>true 時 <see cref="SetPinnedAsync"/> 丟例外（釘選失敗的測試用）。</summary>
+    public bool FailPin { get; set; }
+
+    private Conversation WithPin(Conversation conversation) =>
+        _pinned.TryGetValue(conversation.Id, out var at) ? conversation with { PinnedAt = at } : conversation;
+
     public Task<IReadOnlyList<Conversation>> ListAsync(int limit, ConversationCursor? before, CancellationToken ct = default)
     {
         lock (_lock)
@@ -90,12 +102,40 @@ internal sealed class StaticListStore : IConversationStore
                 .Where(c => before is null || c.UpdatedAt < before.UpdatedAt
                             || (c.UpdatedAt == before.UpdatedAt && string.CompareOrdinal(c.Id, before.Id) < 0))
                 .OrderByDescending(c => c.UpdatedAt).ThenByDescending(c => c.Id, StringComparer.Ordinal)
-                .Take(limit).ToList();
+                .Take(limit).Select(WithPin).ToList();
             return Task.FromResult(page);
         }
     }
 
     public Task<IReadOnlyList<Conversation>> ListAsync(int limit, CancellationToken ct = default) => ListAsync(limit, null, ct);
+
+    public Task<IReadOnlyList<Conversation>> ListPinnedAsync(CancellationToken ct = default)
+    {
+        lock (_lock)
+        {
+            IReadOnlyList<Conversation> pinned = _items
+                .Where(c => _pinned.ContainsKey(c.Id))
+                .OrderByDescending(c => _pinned[c.Id]).ThenByDescending(c => c.Id, StringComparer.Ordinal)
+                .Select(WithPin).ToList();
+            return Task.FromResult(pinned);
+        }
+    }
+
+    public Task<bool> SetPinnedAsync(string conversationId, bool pinned, CancellationToken ct = default)
+    {
+        if (FailPin)
+            throw new InvalidOperationException("釘選失敗（測試）");
+        lock (_lock)
+        {
+            if (!_items.Any(c => c.Id == conversationId))
+                return Task.FromResult(false);
+            if (pinned)
+                _pinned[conversationId] = PinClock?.Invoke() ?? DateTimeOffset.UtcNow;
+            else
+                _pinned.Remove(conversationId);
+            return Task.FromResult(true);
+        }
+    }
 
     public Task<IReadOnlyList<ConversationSearchHit>> SearchAsync(string query, int limit, CancellationToken ct = default)
     {
@@ -108,7 +148,7 @@ internal sealed class StaticListStore : IConversationStore
                 .Where(c => c.Title.Contains(query, StringComparison.OrdinalIgnoreCase))
                 .OrderByDescending(c => c.UpdatedAt)
                 .Take(limit)
-                .Select(c => new ConversationSearchHit(c, ""))
+                .Select(c => new ConversationSearchHit(WithPin(c), ""))
                 .ToList();
             return Task.FromResult(hits);
         }

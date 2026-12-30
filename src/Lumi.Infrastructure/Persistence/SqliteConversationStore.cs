@@ -79,7 +79,8 @@ public sealed class SqliteConversationStore : IConversationStore, IConversationC
             : "AND (c.updated_at < $beforeUpdated OR (c.updated_at = $beforeUpdated AND c.id < $beforeId))";
         command.CommandText = $"""
             SELECT c.id, c.title, c.created_at, c.updated_at, c.kind,
-              EXISTS (SELECT 1 FROM context_notes n WHERE n.conversation_id = c.id) AS has_note
+              EXISTS (SELECT 1 FROM context_notes n WHERE n.conversation_id = c.id) AS has_note,
+              c.pinned_at
             FROM conversations c
             WHERE c.kind = 'chat' AND EXISTS (SELECT 1 FROM messages m WHERE m.conversation_id = c.id)
             {cursor}
@@ -95,7 +96,29 @@ public sealed class SqliteConversationStore : IConversationStore, IConversationC
         var list = new List<Conversation>();
         await using var reader = await command.ExecuteReaderAsync(ct).ConfigureAwait(false);
         while (await reader.ReadAsync(ct).ConfigureAwait(false))
-            list.Add(ReadConversation(reader) with { HasContextNote = reader.GetInt64(5) != 0 });
+            list.Add(ReadListItem(reader, noteColumn: 5));
+        return list;
+    }
+
+    /// <summary>已釘選、有訊息的一般對話，依釘選時間由新到舊（FT-10）。不設上限、不分頁。</summary>
+    public async Task<IReadOnlyList<Conversation>> ListPinnedAsync(CancellationToken ct = default)
+    {
+        await using var connection = await OpenAsync(ct).ConfigureAwait(false);
+        await using var command = connection.CreateCommand();
+        command.CommandText = """
+            SELECT c.id, c.title, c.created_at, c.updated_at, c.kind,
+              EXISTS (SELECT 1 FROM context_notes n WHERE n.conversation_id = c.id) AS has_note,
+              c.pinned_at
+            FROM conversations c
+            WHERE c.kind = 'chat' AND c.pinned_at IS NOT NULL
+              AND EXISTS (SELECT 1 FROM messages m WHERE m.conversation_id = c.id)
+            ORDER BY c.pinned_at DESC, c.id DESC;
+            """;
+
+        var list = new List<Conversation>();
+        await using var reader = await command.ExecuteReaderAsync(ct).ConfigureAwait(false);
+        while (await reader.ReadAsync(ct).ConfigureAwait(false))
+            list.Add(ReadListItem(reader, noteColumn: 5));
         return list;
     }
 
@@ -147,7 +170,8 @@ public sealed class SqliteConversationStore : IConversationStore, IConversationC
               (SELECT m.search_text FROM messages m
                WHERE m.conversation_id = c.id AND m.search_text LIKE $pattern ESCAPE '\'
                ORDER BY m.seq LIMIT 1) AS hit,
-              EXISTS (SELECT 1 FROM context_notes n WHERE n.conversation_id = c.id) AS has_note
+              EXISTS (SELECT 1 FROM context_notes n WHERE n.conversation_id = c.id) AS has_note,
+              c.pinned_at
             FROM conversations c
             WHERE c.kind = 'chat'
               AND EXISTS (SELECT 1 FROM messages m WHERE m.conversation_id = c.id)
@@ -162,7 +186,7 @@ public sealed class SqliteConversationStore : IConversationStore, IConversationC
         await using var reader = await command.ExecuteReaderAsync(ct).ConfigureAwait(false);
         while (await reader.ReadAsync(ct).ConfigureAwait(false))
         {
-            var conversation = ReadConversation(reader) with { HasContextNote = reader.GetInt64(6) != 0 };
+            var conversation = ReadListItem(reader, noteColumn: 6);
             var snippet = reader.IsDBNull(5) ? string.Empty : SearchSnippet.Create(reader.GetString(5), text);
             hits.Add(new ConversationSearchHit(conversation, snippet));
         }
@@ -455,6 +479,17 @@ public sealed class SqliteConversationStore : IConversationStore, IConversationC
         await command.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
     }
 
+    /// <summary>釘選（記下現在的時間，和 <see cref="CreateAsync(string, ConversationKind, CancellationToken)"/> 同一個時鐘）或取消釘選（FT-10）。只有一般對話；不改更新時間。</summary>
+    public async Task<bool> SetPinnedAsync(string conversationId, bool pinned, CancellationToken ct = default)
+    {
+        await using var connection = await OpenAsync(ct).ConfigureAwait(false);
+        await using var command = connection.CreateCommand();
+        command.CommandText = "UPDATE conversations SET pinned_at = $value WHERE id = $id AND kind = 'chat';";
+        command.Parameters.AddWithValue("$value", pinned ? FormatTime(DateTimeOffset.UtcNow) : DBNull.Value);
+        command.Parameters.AddWithValue("$id", conversationId);
+        return await command.ExecuteNonQueryAsync(ct).ConfigureAwait(false) > 0;
+    }
+
     // ---- 小精靈專屬對話（M22） ----
 
     public async Task<Conversation?> GetConversationAsync(string conversationId, CancellationToken ct = default)
@@ -726,6 +761,14 @@ public sealed class SqliteConversationStore : IConversationStore, IConversationC
     // conversations 的列：id, title, created_at, updated_at, kind（五欄，順序固定）
     private static Conversation ReadConversation(SqliteDataReader reader) => new(
         reader.GetString(0), reader.GetString(1), ParseTime(reader.GetString(2)), ParseTime(reader.GetString(3)), ParseConversationKind(reader.GetString(4)));
+
+    // 歷史清單、搜尋、已釘選的列：前五欄同 ReadConversation，之後是 has_note（0／1）與 pinned_at（可能是 NULL）。
+    // noteColumn 是 has_note 的位置（搜尋多一個片段欄，所以不同）；pinned_at 緊接在它之後。
+    private static Conversation ReadListItem(SqliteDataReader reader, int noteColumn) => ReadConversation(reader) with
+    {
+        HasContextNote = reader.GetInt64(noteColumn) != 0,
+        PinnedAt = reader.IsDBNull(noteColumn + 1) ? null : ParseTime(reader.GetString(noteColumn + 1)),
+    };
 
     private static string FormatConversationKind(ConversationKind kind) => kind switch
     {
