@@ -143,7 +143,7 @@ public partial class ToolCardViewModel : ObservableObject
     [NotifyPropertyChangedFor(nameof(IsRunning), nameof(IsAwaiting), nameof(IsSucceeded), nameof(IsFailed), nameof(IsDenied),
         nameof(IsForcedOpen), nameof(IsOpen), nameof(CanToggle), nameof(StatusText), nameof(Title),
         nameof(ShowDetailsCard), nameof(ShowRegularCard), nameof(ShowGenericConfirm), nameof(ShowScheduleConfirm),
-        nameof(ShowSkillConfirm), nameof(ShowCommandConfirm), nameof(ShowAwaitingNote), nameof(AwaitingNote))]
+        nameof(ShowSkillConfirm), nameof(ShowCommandConfirm), nameof(ShowQuestionConfirm), nameof(ShowAwaitingNote), nameof(AwaitingNote))]
     private ToolCardState _state = ToolCardState.Running;
 
     [ObservableProperty]
@@ -222,8 +222,40 @@ public partial class ToolCardViewModel : ObservableObject
         nameof(WriteSuggested), nameof(NetworkSuggested), nameof(ShowSkillConfirm), nameof(SkillName), nameof(SkillDescription), nameof(SkillBody),
         nameof(ShowReplaceWarning), nameof(ReplaceWarningText), nameof(ShowCommandConfirm),
         nameof(CommandText), nameof(CommandFieldLabel), nameof(CommandDescription), nameof(CommandLocation), nameof(CommandRiskTexts),
-        nameof(HasCommandRisks))]
+        nameof(HasCommandRisks), nameof(ShowQuestionConfirm))]
     private ToolApprovalRequest? _request;
+
+    // ---- 問題卡（FT-09，ask_user）：Request 帶著問題時，確認區換成問題卡 ----
+
+    /// <summary>這張卡是問題卡（請求帶過 <see cref="ToolPreview.Question"/>）。略過後 Request 已清掉，所以要另外記。</summary>
+    private bool _isQuestionCard;
+
+    /// <summary>問題卡的各題；只在等待確認、請求帶著問題時有內容。</summary>
+    public IReadOnlyList<QuestionItemViewModel> Questions { get; private set; } = [];
+
+    /// <summary>每題都回答了（<see cref="QuestionItemViewModel.IsAnswered"/>）才能送出。</summary>
+    public bool CanSubmitAnswers => Questions.Count > 0 && Questions.All(q => q.IsAnswered);
+
+    partial void OnRequestChanged(ToolApprovalRequest? value)
+    {
+        if (value?.Question is { } proposal)
+        {
+            _isQuestionCard = true;
+            Questions = proposal.Questions.Select((q, i) => new QuestionItemViewModel(i, q, OnAnswerChanged)).ToList();
+        }
+        else
+        {
+            Questions = [];
+        }
+        OnPropertyChanged(nameof(Questions));
+        OnAnswerChanged();
+    }
+
+    private void OnAnswerChanged()
+    {
+        OnPropertyChanged(nameof(CanSubmitAnswers));
+        SubmitAnswersCommand.NotifyCanExecuteChanged();
+    }
 
     // ---- 建立排程的確認區（M24 4.4，草圖 ScheduleCreate）：授權勾選，預設照 Lumi 的建議 ----
 
@@ -321,7 +353,7 @@ public partial class ToolCardViewModel : ObservableObject
         ToolApproval.AllowedForConversation => Strings.Tool_ApprovedConversation,
         ToolApproval.AllowedAlways => Strings.Tool_ApprovedAlways,
         ToolApproval.AllowedBySchedule => Strings.Schedule_ApprovedBySchedule,
-        ToolApproval.Denied => IsCreateSchedule ? Strings.Schedule_Create_Denied : Strings.Tool_Denied,
+        ToolApproval.Denied => IsCreateSchedule ? Strings.Schedule_Create_Denied : _isQuestionCard ? "" : Strings.Tool_Denied,
         _ => "",
     };
 
@@ -391,7 +423,10 @@ public partial class ToolCardViewModel : ObservableObject
     public bool ShowCommandConfirm => IsAwaiting && Request?.Command is not null;
 
     /// <summary>一般的確認區（沒有排程內容，也不是技能確認，也不是指令確認）。</summary>
-    public bool ShowGenericConfirm => IsAwaiting && Request?.Schedule is null && Request?.Skill is null && Request?.Command is null;
+    public bool ShowGenericConfirm => IsAwaiting && Request?.Schedule is null && Request?.Skill is null && Request?.Command is null && Request?.Question is null;
+
+    /// <summary>等待確認、而且請求帶著問題（<c>ask_user</c>，FT-09）：換成問題卡。</summary>
+    public bool ShowQuestionConfirm => IsAwaiting && Request?.Question is not null;
 
     // ---- 指令確認區（M31 設計 6）：唯讀顯示，只有「允許執行」（允許一次）與「拒絕」，沒有「本次對話都允許」 ----
 
@@ -633,6 +668,31 @@ public partial class ToolCardViewModel : ObservableObject
 
     [RelayCommand]
     private void Deny() => Decide(ApprovalDecision.Deny);
+
+    /// <summary>問題卡送出回答：把回答寫進參數，允許執行（FT-09 D7）。「略過」用 <see cref="DenyCommand"/>。</summary>
+    [RelayCommand(CanExecute = nameof(CanSubmitAnswers))]
+    private void SubmitAnswers()
+    {
+        if (Request is null)
+            return;
+        var answers = Questions.Select(q => q.ToAnswer()).ToList();
+        Decide(new ApprovalAnswer(ApprovalDecision.AllowOnce, UserQuestionFields.WithAnswers(Request.ArgumentsJson, answers)));
+    }
+
+    /// <summary>
+    /// 問題卡被直接打字略過（FT-09 D9）：只改畫面，不通知 <c>_responder</c>（對話迴圈已經因為停止而結束）。
+    /// 停止之後工具結果可能已經套用成「已停止」，這裡改成「已略過」。
+    /// </summary>
+    public void MarkSkipped()
+    {
+        if (!_isQuestionCard)
+            return;
+        Approval = ToolApproval.Denied;
+        Request = null;
+        State = ToolCardState.Denied;
+        Summary = Strings.Question_Skipped;
+        SyncPendingAttachment();
+    }
 
     /// <summary>建立排程：把使用者勾選的授權寫回參數，允許執行（M24 4.4）。</summary>
     [RelayCommand]
