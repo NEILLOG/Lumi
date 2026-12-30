@@ -41,10 +41,17 @@ public sealed class AskUserTool : ToolBase<AskUserArgs>
         ToolPermission.ReadOnly, ToolModes.Workbench, TimeSpan.FromSeconds(5),
         Group: ToolGroups.General, Summary: "需要你做選擇時，丟出選擇題讓你點選。", CanAlwaysAllow: false, AlwaysAsk: true);
 
+    /// <summary>參數格式不對：不跳問題卡（卡片沒有內容），直接把原因回給模型；排程執行時照樣回「使用者不在」。</summary>
+    protected override ToolPreview DescribeInvalid(string error, ToolContext context) => context.Unattended
+        ? new ToolPreview(null, null, Rejection: UnattendedMessage)
+        : new ToolPreview(null, null, Rejection: $"參數格式不正確：{error}");
+
+    private const string UnattendedMessage = "使用者現在不在（排程執行），沒辦法回答問題。請依目前的資訊自己判斷，並在結果裡寫出你的假設。";
+
     protected override ToolPreview Describe(AskUserArgs args, ToolContext context)
     {
         if (context.Unattended)
-            return new ToolPreview(null, null, Rejection: "使用者現在不在（排程執行），沒辦法回答問題。請依目前的資訊自己判斷，並在結果裡寫出你的假設。");
+            return new ToolPreview(null, null, Rejection: UnattendedMessage);
 
         var error = Validate(args, out var proposal);
         if (error is not null)

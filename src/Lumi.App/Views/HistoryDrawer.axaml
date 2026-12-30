@@ -97,8 +97,8 @@
                   Content="{x:Static res:Strings.History_LoadMore}" Command="{Binding LoadMoreCommand}" />
         </Border>
 
-        <!-- 釘選失敗（FT-10）：一行提示，下一次釘選操作時清掉 -->
-        <TextBlock DockPanel.Dock="Top" Text="{Binding PinError}" IsVisible="{Binding HasPinError}" Classes="muted"
+        <!-- 釘選失敗（FT-10）：一行錯誤提示（ui-guide 第 15 節：失敗用 error），下一次釘選操作時清掉 -->
+        <TextBlock DockPanel.Dock="Top" Text="{Binding PinError}" IsVisible="{Binding HasPinError}" Classes="error"
                    TextWrapping="Wrap" Margin="12,8,12,0" FontSize="{DynamicResource LumiFontSizeCaption}" />
 
         <Border BorderBrush="{DynamicResource LumiBorderBrush}" BorderThickness="0,0,1,0">

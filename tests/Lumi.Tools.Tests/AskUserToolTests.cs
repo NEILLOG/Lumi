@@ -40,6 +40,23 @@ public sealed class AskUserToolTests
     }
 
     [Fact]
+    public void Preview_InvalidJson_Rejects_WithoutQuestionCard()
+    {
+        var preview = Tool.Preview("""{"questions":"不是陣列"}""", Context());
+
+        Assert.StartsWith("參數格式不正確", preview.Rejection);
+        Assert.Null(preview.Question);
+    }
+
+    [Fact]
+    public void Preview_InvalidJson_Unattended_SaysUserAbsent()
+    {
+        var preview = Tool.Preview("""{"questions":"不是陣列"}""", Context(unattended: true));
+
+        Assert.Equal("使用者現在不在（排程執行），沒辦法回答問題。請依目前的資訊自己判斷，並在結果裡寫出你的假設。", preview.Rejection);
+    }
+
+    [Fact]
     public void Preview_Unattended_Rejects()
     {
         var preview = Tool.Preview(Questions(Q("要哪個版本？", TwoOptions)), Context(unattended: true));
