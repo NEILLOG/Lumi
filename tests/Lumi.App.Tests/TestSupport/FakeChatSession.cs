@@ -76,7 +76,15 @@ internal sealed class FakeChatSession : IChatSession
         return Task.FromResult(conversation);
     }
     public Task<Conversation> NewConversationAsync(string title) => throw new NotSupportedException();
-    public Task<ChatRunResult> SendAsync(string text, CancellationToken ct = default) => throw new NotSupportedException();
+    /// <summary>被要求送出的文字，依序（FT-09 測試：問題卡等待中直接送出）。</summary>
+    public List<string> Sent { get; } = [];
+
+    /// <summary>記下送出的文字，回傳成功的結果（不發出回應事件）。</summary>
+    public Task<ChatRunResult> SendAsync(string text, CancellationToken ct = default)
+    {
+        Sent.Add(text);
+        return Task.FromResult(new ChatRunResult(ConversationId!, null, false, false));
+    }
     public Task<ChatRunResult> RetryAsync(CancellationToken ct = default) => throw new NotSupportedException();
     public Task<ChatRunResult> RegenerateAsync(CancellationToken ct = default) => throw new NotSupportedException();
     public Task<CompactionResult> CompactAsync(CancellationToken ct = default) => throw new NotSupportedException();
@@ -96,6 +104,15 @@ internal sealed class FakeChatSession : IChatSession
         return Task.FromResult(result);
     }
     public void Stop() { }
-    public Task StopAndWaitAsync() => Task.CompletedTask;
+    /// <summary>被要求停止並等待的次數。有回應進行中時，像真的會話一樣把這一輪以「已停止」結束。</summary>
+    public int StopCount { get; private set; }
+
+    public Task StopAndWaitAsync()
+    {
+        StopCount++;
+        if (IsResponding)
+            FinishRun(new ChatRunResult(ConversationId!, null, false, true));
+        return Task.CompletedTask;
+    }
     public bool TrySetMode(ChatMode mode) => false;
 }

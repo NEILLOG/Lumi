@@ -476,6 +476,15 @@ public partial class WorkbenchViewModel : ObservableObject, IHistoryHost
     {
         var text = InputText.Trim();
         var conversationId = CurrentConversationId!;
+        // 問題卡等待中直接打字（FT-09 D9）：先結束這一輪（對話迴圈補「已停止」），等收尾做完，
+        // 等待中的問題卡改成「已略過」，再照常送出。一輪回應中間不能插入使用者訊息，所以要先結束這一輪
+        if (IsResponding && IsAwaitingAnswer)
+        {
+            var waiting = _cards.Values.Where(c => c.ShowQuestionConfirm).ToList();
+            await _session.StopAndWaitAsync();
+            foreach (var card in waiting)
+                card.MarkSkipped();
+        }
         _modes?.WorkbenchWillSend();   // 在工作台送出＝切換到工作台模式（小精靈隱藏）
         InputText = "";
         if (Messages.Count == 0)
@@ -492,8 +501,11 @@ public partial class WorkbenchViewModel : ObservableObject, IHistoryHost
             await Context.RefreshAsync();   // 項目已經變成「已帶入」
     }
 
-    private bool CanSend() => !IsResponding && !IsCompacting && !IsVoiceActive && CurrentConversationId is not null && !string.IsNullOrWhiteSpace(InputText)
-        && !IsBranchLocked && !IsBranchFinished;
+    /// <summary>有問題卡等待回答（FT-09）：這時輸入框可以送出（送出＝略過問題卡，見 <see cref="SendAsync"/>）。</summary>
+    public bool IsAwaitingAnswer => _cards.Values.Any(c => c.ShowQuestionConfirm);
+
+    private bool CanSend() => (!IsResponding || IsAwaitingAnswer) && !IsCompacting && !IsVoiceActive && CurrentConversationId is not null
+        && !string.IsNullOrWhiteSpace(InputText) && !IsBranchLocked && !IsBranchFinished;
 
     [RelayCommand(CanExecute = nameof(CanRetry))]
     private Task RetryAsync()
@@ -687,6 +699,12 @@ public partial class WorkbenchViewModel : ObservableObject, IHistoryHost
     {
         if (e.PropertyName == nameof(ToolCardViewModel.ReplyAttachments))
             RefreshMessageState();
+        // 問題卡等待中：輸入框的送出條件改變（FT-09）
+        if (e.PropertyName == nameof(ToolCardViewModel.ShowQuestionConfirm))
+        {
+            OnPropertyChanged(nameof(IsAwaitingAnswer));
+            SendCommand.NotifyCanExecuteChanged();
+        }
     }
 
     /// <summary>回合數、「最後一則助理訊息」旗標（只有它有重新產生）。附件歸屬與停止狀態也在這裡重算（ui-spec 3.1）。</summary>
