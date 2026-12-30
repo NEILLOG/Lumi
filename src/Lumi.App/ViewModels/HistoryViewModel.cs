@@ -74,6 +74,8 @@ public partial class HistoryViewModel : ObservableObject
     private readonly IContextNoteStore? _contextNotes;
     private readonly IBranchStore? _branches;
     private readonly Dictionary<string, Conversation> _byId = new(StringComparer.Ordinal);
+    // 釘選的對話 id（FT-10）：分頁時排除（它們已在「已釘選」區段）
+    private readonly HashSet<string> _pinnedIds = new(StringComparer.Ordinal);
     private BranchRows _branchRows = BranchRows.Empty;
     private ConversationListItem? _selected;
     private ConversationListItem? _editing;
@@ -202,11 +204,12 @@ public partial class HistoryViewModel : ObservableObject
 
         var generation = ++_generation;
         var page = await _store.ListAsync(_options.PageSize);
+        var pinned = (await _store.ListPinnedAsync()).Where(c => !IsSpriteId(c.Id)).ToList();   // 釘選的不分頁，全部列出
         var sprite = _sprite is null ? null : await _sprite.GetAsync();
         if (generation != _generation || IsSearchMode)
             return;   // 等待期間又重新載入或開始搜尋了：丟掉這次的結果
 
-        var rootIds = page.Select(c => c.Id).ToList();
+        var rootIds = page.Select(c => c.Id).Concat(pinned.Select(c => c.Id)).ToList();
         if (sprite is not null)
             rootIds.Add(sprite.Id);
         var branches = await LoadBranchRowsAsync(rootIds, currentId);
@@ -216,9 +219,16 @@ public partial class HistoryViewModel : ObservableObject
         CancelEditing();
         _byId.Clear();
         Items.Clear();
+        _pinnedIds.Clear();
         if (sprite is not null)
             AddItem(sprite, "", "");   // 固定在最上方；還沒建立時不顯示
-        foreach (var conversation in page.Where(c => c.Id != sprite?.Id))
+        foreach (var conversation in pinned)
+        {
+            _pinnedIds.Add(conversation.Id);
+            AddItem(conversation, "", "");
+        }
+        // 分頁裡的釘選對話已經在「已釘選」區段，這裡不重複列出
+        foreach (var conversation in page.Where(c => c.Id != sprite?.Id && !_pinnedIds.Contains(c.Id)))
             AddItem(conversation, "", "");
         _cursor = page.Count > 0 ? CursorOf(page[^1]) : null;
         HasMore = page.Count == _options.PageSize;
@@ -250,7 +260,7 @@ public partial class HistoryViewModel : ObservableObject
             if (generation != _generation || IsSearchMode)
                 return;
             // 游標分頁不會重複，這裡是保險；小精靈的對話已經固定在最上方
-            var fresh = page.Where(c => !_byId.ContainsKey(c.Id) && !IsSpriteId(c.Id)).ToList();
+            var fresh = page.Where(c => !_byId.ContainsKey(c.Id) && !IsSpriteId(c.Id) && !_pinnedIds.Contains(c.Id)).ToList();
             var rootIds = Items.Select(i => i.Id).Concat(fresh.Select(c => c.Id)).ToList();
             var branches = await LoadBranchRowsAsync(rootIds, _currentId);
             if (generation != _generation || IsSearchMode)
@@ -593,7 +603,59 @@ public partial class HistoryViewModel : ObservableObject
             TitleMaxLength = _options.TitleMaxLength,
             IsSprite = IsSpriteId(conversation.Id),
             HasContextNote = conversation.HasContextNote,
+            IsPinned = conversation.PinnedAt is not null,
         });
+    }
+
+    // ---- 釘選（FT-10） ----
+
+    /// <summary>釘選失敗時清單上顯示的文字（空字串＝沒有錯誤）。下一次釘選操作開始時清掉。</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasPinError))]
+    private string _pinError = "";
+
+    public bool HasPinError => PinError.Length > 0;
+
+    /// <summary>只有一般對話能釘選（小精靈的專屬對話與支線列沒有釘選項目）。</summary>
+    private bool CanTogglePin(ConversationListItem? item) => item is { CanPin: true };
+
+    /// <summary>
+    /// 釘選或取消釘選（FT-10）。搜尋模式下只改這一列的圖釘，結果順序不變（搜尋不把釘選的排前面）；
+    /// 瀏覽模式重新載入第一頁，列會移到「已釘選」區段，或回到日期群組。失敗時顯示 <see cref="PinError"/>，列不變。
+    /// </summary>
+    [RelayCommand(CanExecute = nameof(CanTogglePin))]
+    private async Task TogglePinAsync(ConversationListItem? item)
+    {
+        if (item is null || !CanTogglePin(item))
+            return;
+        PinError = "";
+        var pinned = !item.IsPinned;
+        bool ok;
+        try
+        {
+            ok = await _store.SetPinnedAsync(item.Id, pinned);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            _logger.LogError(ex, "變更釘選失敗");
+            ok = false;
+        }
+        if (!ok)
+        {
+            PinError = Strings.History_PinFailed;
+            return;
+        }
+
+        if (pinned)
+            _pinnedIds.Add(item.Id);
+        else
+            _pinnedIds.Remove(item.Id);
+        if (IsSearchMode)
+        {
+            item.IsPinned = pinned;
+            return;
+        }
+        await RefreshAsync(_currentId);
     }
 
     /// <summary>某則對話剛建立研究本（FT-11）：清單裡有這一列就標上圖示，不重新載入。</summary>
@@ -627,12 +689,16 @@ public partial class HistoryViewModel : ObservableObject
             {
                 var now = _time.GetUtcNow();
                 var zone = _time.LocalTimeZone;
-                var pinned = Items.Where(i => i.IsSprite).ToList();   // 小精靈的對話：沒有群組標題，固定在最上方
-                if (pinned.Count > 0)
-                    AddGroup(null, pinned, withBranches: true);
+                var sprites = Items.Where(i => i.IsSprite).ToList();   // 小精靈的對話：沒有群組標題，固定在最上方
+                if (sprites.Count > 0)
+                    AddGroup(null, sprites, withBranches: true);
+                // 已釘選：依釘選時間由新到舊（Items 的順序就是 ListPinnedAsync 的順序），不設上限
+                var pinnedItems = Items.Where(i => !i.IsSprite && i.IsPinned).ToList();
+                if (pinnedItems.Count > 0)
+                    AddGroup(Strings.History_GroupPinned, pinnedItems, withBranches: true);
                 foreach (var bucket in Enum.GetValues<HistoryBucket>())
                 {
-                    var members = Items.Where(i => !i.IsSprite && _byId.TryGetValue(i.Id, out var c)
+                    var members = Items.Where(i => !i.IsSprite && !i.IsPinned && _byId.TryGetValue(i.Id, out var c)
                                                   && HistoryGrouping.BucketOf(c.UpdatedAt, now, zone) == bucket).ToList();
                     if (members.Count > 0)
                         AddGroup(HistoryGrouping.TitleOf(bucket), members, withBranches: true);

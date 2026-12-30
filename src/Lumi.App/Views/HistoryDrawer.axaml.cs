@@ -141,7 +141,14 @@ public partial class HistoryDrawer : UserControl
         foreach (var entry in menu.Items.OfType<MenuItem>())
         {
             entry.CommandParameter = item;
-            if (entry.Tag as string == "rename")
+            if (entry.Tag as string == "pin")
+            {
+                // 釘選（FT-10）：小精靈的專屬對話與支線沒有這一項；文字依目前是否釘選而定
+                entry.IsVisible = item.CanPin;
+                entry.Header = item.PinMenuText;
+                entry.Command = vm.TogglePinCommand;
+            }
+            else if (entry.Tag as string == "rename")
             {
                 entry.Command = vm.RenameCommand;
             }

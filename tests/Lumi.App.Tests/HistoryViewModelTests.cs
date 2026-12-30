@@ -777,6 +777,141 @@ public class HistoryViewModelTests
         Assert.False(rig.Vm.Items.Single(i => i.Id == "without").HasContextNote);
     }
 
+    // ---- 釘選（FT-10） ----
+
+    [Fact]
+    public async Task PinnedConversations_AppearInPinnedGroup_AboveDates()
+    {
+        var store = new StaticListStore();
+        store.Add("old", "很久以前的釘選", Now.AddDays(-100));
+        store.Add("today", "今天的對話", Now.AddMinutes(-5));
+        store.PinClock = () => Now;
+        await store.SetPinnedAsync("old", true);
+        var rig = CreateRig(store);
+
+        await rig.Vm.RefreshAsync(null);
+
+        Assert.Equal(Strings.History_GroupPinned, GroupTitles(rig.Vm)[0]);
+        Assert.Equal(new[] { "old" }, rig.Vm.Groups[0].Items.Select(i => i.Id));
+        Assert.Equal(Strings.History_GroupToday, GroupTitles(rig.Vm)[1]);
+        Assert.True(rig.Vm.Items.Single(i => i.Id == "old").IsPinned);
+    }
+
+    [Fact]
+    public async Task PinnedConversation_NotRepeatedInDateGroup()
+    {
+        var store = new StaticListStore();
+        store.Add("a", "釘選的", Now.AddMinutes(-5));
+        store.Add("b", "沒釘選的", Now.AddMinutes(-9));
+        await store.SetPinnedAsync("a", true);
+        var rig = CreateRig(store);
+
+        await rig.Vm.RefreshAsync(null);
+
+        Assert.Equal(1, rig.Vm.Groups.SelectMany(g => g.Items).Count(i => i.Id == "a"));
+        Assert.Equal(new[] { "b" }, rig.Vm.Groups.Last().Items.Select(i => i.Id));
+    }
+
+    [Fact]
+    public async Task LoadMore_SkipsPinned()
+    {
+        var store = new StaticListStore();
+        for (var i = 0; i < 120; i++)
+            store.Add($"c{i:000}", $"對話 {i}", Now.AddMinutes(-i));
+        await store.SetPinnedAsync("c060", true);   // 第二頁的對話釘選了：第一頁不列它，載入更多也不能再列一次
+        var rig = CreateRig(store);
+
+        await rig.Vm.RefreshAsync(null);
+        await rig.Vm.LoadMoreCommand.ExecuteAsync(null);
+
+        Assert.Equal(1, rig.Vm.Items.Count(i => i.Id == "c060"));
+        Assert.Equal(100, rig.Vm.Items.Count);
+        Assert.Equal(100, rig.Vm.Items.Select(i => i.Id).Distinct().Count());
+    }
+
+    [Fact]
+    public async Task TogglePin_PinsAndRefreshes()
+    {
+        var store = new StaticListStore();
+        store.Add("a", "今天", Now.AddMinutes(-5));
+        store.Add("b", "昨天", Now.AddDays(-1).AddMinutes(-5));
+        var rig = CreateRig(store);
+        await rig.Vm.RefreshAsync(null);
+
+        await rig.Vm.TogglePinCommand.ExecuteAsync(rig.Vm.Items.Single(i => i.Id == "b"));
+
+        Assert.Equal(Strings.History_GroupPinned, GroupTitles(rig.Vm)[0]);
+        Assert.Equal(new[] { "b" }, rig.Vm.Groups[0].Items.Select(i => i.Id));
+        Assert.True(rig.Vm.Items.Single(i => i.Id == "b").IsPinned);
+        Assert.Equal(string.Empty, rig.Vm.PinError);
+    }
+
+    [Fact]
+    public async Task TogglePin_Unpins()
+    {
+        var store = new StaticListStore();
+        store.Add("a", "今天", Now.AddMinutes(-5));
+        store.Add("b", "昨天", Now.AddDays(-1).AddMinutes(-5));
+        await store.SetPinnedAsync("b", true);
+        var rig = CreateRig(store);
+        await rig.Vm.RefreshAsync(null);
+
+        await rig.Vm.TogglePinCommand.ExecuteAsync(rig.Vm.Items.Single(i => i.Id == "b"));
+
+        Assert.DoesNotContain(Strings.History_GroupPinned, GroupTitles(rig.Vm));
+        Assert.False(rig.Vm.Items.Single(i => i.Id == "b").IsPinned);
+    }
+
+    [Fact]
+    public async Task SearchMode_KeepsOrder_AndShowsPinFlag()
+    {
+        var store = new StaticListStore();
+        store.Add("a", "報告甲", Now.AddHours(-1));
+        store.Add("b", "報告乙", Now.AddHours(-2));
+        await store.SetPinnedAsync("b", true);
+        var rig = CreateRig(store);
+        await rig.Vm.RefreshAsync(null);
+
+        rig.Vm.SearchText = "報";
+        rig.Time.Advance(TimeSpan.FromMilliseconds(250));
+        await SettingsHost.WaitUntil(() => !rig.Vm.IsSearching);
+
+        // 搜尋不把釘選的排前面：照更新時間的順序，只有圖釘不同
+        Assert.Equal(new[] { "a", "b" }, rig.Vm.Items.Select(i => i.Id));
+        Assert.False(rig.Vm.Items.Single(i => i.Id == "a").IsPinned);
+        Assert.True(rig.Vm.Items.Single(i => i.Id == "b").IsPinned);
+        Assert.DoesNotContain(Strings.History_GroupPinned, GroupTitles(rig.Vm));
+    }
+
+    [Fact]
+    public void SpriteConversation_CannotBePinned()
+    {
+        var rig = CreateRig();
+        var sprite = new ConversationListItem("sprite", "小精靈", "", false) { IsSprite = true };
+        var branch = new ConversationListItem("branch", "支線", "", false) { Depth = 1 };
+
+        Assert.False(rig.Vm.TogglePinCommand.CanExecute(sprite));
+        Assert.False(rig.Vm.TogglePinCommand.CanExecute(branch));
+        Assert.False(rig.Vm.TogglePinCommand.CanExecute(null));
+    }
+
+    [Fact]
+    public async Task TogglePin_Failure_ShowsError()
+    {
+        var store = new StaticListStore();
+        store.Add("a", "今天", Now.AddMinutes(-5));
+        var rig = CreateRig(store);
+        await rig.Vm.RefreshAsync(null);
+        store.FailPin = true;
+
+        await rig.Vm.TogglePinCommand.ExecuteAsync(rig.Vm.Items.Single());
+
+        Assert.Equal(Strings.History_PinFailed, rig.Vm.PinError);
+        Assert.True(rig.Vm.HasPinError);
+        Assert.False(rig.Vm.Items.Single().IsPinned);
+        Assert.Equal(new[] { "a" }, rig.Vm.Groups.Single().Items.Select(i => i.Id));
+    }
+
     [Fact]
     public async Task MarkHasContextNote_UnknownId_IsIgnored()
     {

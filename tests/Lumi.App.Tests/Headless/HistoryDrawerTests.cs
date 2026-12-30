@@ -270,12 +270,12 @@ public class HistoryDrawerTests
         var button = rig.RowMoreButtons.Single();
         var menu = Assert.IsType<MenuFlyout>(button.Flyout);
         var items = menu.Items.OfType<MenuItem>().ToList();
-        Assert.Equal(new[] { Strings.History_Rename, Strings.History_Delete, Strings.Workbench_ClearConversation },
+        Assert.Equal(new[] { Strings.History_Pin, Strings.History_Rename, Strings.History_Delete, Strings.Workbench_ClearConversation },
             items.Select(i => i.Header as string).ToArray());
 
         // 開啟時才接上這一列的命令（Flyout 內容不繼承 DataContext）；一般對話沒有「清除內容」
         menu.ShowAt(button);
-        Assert.Equal([Strings.History_Rename, Strings.History_Delete], items.Where(i => i.IsVisible).Select(i => i.Header as string));
+        Assert.Equal([Strings.History_Pin, Strings.History_Rename, Strings.History_Delete], items.Where(i => i.IsVisible).Select(i => i.Header as string));
         Assert.All(items.Where(i => i.IsVisible), i => Assert.NotNull(i.Command));
         Assert.Same(rig.Vm.History.Items[0], items[0].CommandParameter);
         Assert.Same(rig.Vm.History.Items[0], items[1].CommandParameter);
