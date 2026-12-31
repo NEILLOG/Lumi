@@ -97,6 +97,10 @@
                   Content="{x:Static res:Strings.History_LoadMore}" Command="{Binding LoadMoreCommand}" />
         </Border>
 
+        <!-- 釘選失敗（FT-10）：一行錯誤提示（ui-guide 第 15 節：失敗用 error），下一次釘選操作時清掉 -->
+        <TextBlock DockPanel.Dock="Top" Text="{Binding PinError}" IsVisible="{Binding HasPinError}" Classes="error"
+                   TextWrapping="Wrap" Margin="12,8,12,0" FontSize="{DynamicResource LumiFontSizeCaption}" />
+
         <Border BorderBrush="{DynamicResource LumiBorderBrush}" BorderThickness="0,0,1,0">
           <Panel>
             <!-- 空狀態：沒有對話紀錄，或搜尋沒有結果 -->
@@ -165,9 +169,13 @@
                                  FontSize="{DynamicResource LumiFontSizeCaption}" TextTrimming="CharacterEllipsis" />
                     </StackPanel>
 
-                    <!-- 有研究本（FT-11）：圖示在時間前面，Tooltip 與無障礙名稱「有研究本」 -->
+                    <!-- 圖示與時間：釘選（FT-10）在最前面，研究本（FT-11）在時間前面，Tooltip 與無障礙名稱各自的文字 -->
                     <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="4" Margin="8,0,0,0" VerticalAlignment="Center"
                                 IsVisible="{Binding !IsEditing}">
+                      <ctl:LumiIcon Data="{StaticResource LumiIconPin}" Size="14" Foreground="{DynamicResource LumiTextMutedBrush}"
+                                    VerticalAlignment="Center" IsVisible="{Binding IsPinned}"
+                                    ToolTip.Tip="{x:Static res:Strings.History_PinnedTip}"
+                                    AutomationProperties.Name="{x:Static res:Strings.History_PinnedTip}" />
                       <ctl:LumiIcon Data="{StaticResource LumiIconNotebook}" Size="14" Foreground="{DynamicResource LumiTextMutedBrush}"
                                     VerticalAlignment="Center" IsVisible="{Binding HasContextNote}"
                                     ToolTip.Tip="{x:Static res:Strings.History_HasContextNote}"
@@ -184,6 +192,10 @@
                       <Button.Flyout>
                         <!-- 選單項目的命令與參數在開啟時由 code-behind 設定（Flyout 的內容不繼承列的 DataContext，綁定解析不到） -->
                         <MenuFlyout Placement="BottomEdgeAlignedRight" Opening="OnRowMenuOpening">
+                          <!-- 釘選／取消釘選（FT-10）：第一項；文字與顯示依列在 OnRowMenuOpening 設定 -->
+                          <MenuItem Tag="pin" Header="{x:Static res:Strings.History_Pin}">
+                            <MenuItem.Icon><ctl:LumiIcon Data="{StaticResource LumiIconPin}" Size="16" /></MenuItem.Icon>
+                          </MenuItem>
                           <MenuItem Tag="rename" Header="{x:Static res:Strings.History_Rename}">
                             <MenuItem.Icon><ctl:LumiIcon Data="{StaticResource LumiIconPencil}" Size="16" /></MenuItem.Icon>
                           </MenuItem>

@@ -33,9 +33,28 @@ public partial class ConversationView : UserControl
 
     private WorkbenchViewModel? _branchVm;
 
+    static ConversationView()
+    {
+        // 原地編輯（FT-04）：編輯框顯示出來時把焦點移過去、游標放在最後。只看 class，不影響其他輸入框
+        Visual.IsVisibleProperty.Changed.AddClassHandler<TextBox>((box, e) =>
+        {
+            if (box.Classes.Contains(EditBoxClass) && e.NewValue is true)
+                Dispatcher.UIThread.Post(() =>
+                {
+                    box.Focus();
+                    box.CaretIndex = box.Text?.Length ?? 0;
+                }, DispatcherPriority.Input);
+        });
+    }
+
+    /// <summary>使用者訊息原地編輯的輸入框（<c>ConversationView.axaml</c> 的 <c>TextBox.message-edit</c>）。</summary>
+    private const string EditBoxClass = "message-edit";
+
     public ConversationView()
     {
         InitializeComponent();
+        // 編輯框的鍵盤：Enter 重新送出、Shift+Enter 換行、Esc 取消（同主輸入框；在 Tunnel 階段處理，TextBox 不會先換行）
+        AddHandler(KeyDownEvent, OnMessageEditKeyDown, RoutingStrategies.Tunnel);
         AutoScroll = new MiddleButtonAutoScroll(this, MessageScroller, () => MiddleButtonScrollEnabled);
         MessageScroller.ScrollChanged += OnMessageScrollChanged;
         JumpToBottomButton.Click += (_, _) => JumpToBottom();
@@ -65,6 +84,25 @@ public partial class ConversationView : UserControl
                 _branchVm.ScrollToLatestRequested += OnScrollToLatestRequested;
             }
         };
+    }
+
+    private void OnMessageEditKeyDown(object? sender, KeyEventArgs e)
+    {
+        if (e.Source is not TextBox box || !box.Classes.Contains(EditBoxClass)
+            || box.DataContext is not MessageViewModel message || DataContext is not WorkbenchViewModel vm)
+            return;
+
+        if (e.Key == Key.Escape)
+        {
+            e.Handled = true;
+            vm.CancelEditCommand.Execute(message);
+        }
+        else if (e.Key == Key.Enter && !e.KeyModifiers.HasFlag(KeyModifiers.Shift))
+        {
+            e.Handled = true;
+            if (vm.ResendEditedCommand.CanExecute(message))
+                vm.ResendEditedCommand.Execute(message);
+        }
     }
 
     /// <summary>按住中鍵拖曳捲動只在 Windows 啟用（macOS 沒有這個習慣）；測試可以打開。</summary>

@@ -230,10 +230,23 @@ public partial class ContextBarViewModel : ObservableObject
         return added;
     }
 
-    /// <summary>貼上截圖：剪貼簿有圖片就存進附件資料夾、當成圖片項目加入。沒有圖片回 false（交給一般的貼上）。</summary>
+    /// <summary>
+    /// 貼上截圖：剪貼簿有圖片就存進附件資料夾、當成圖片項目加入。沒有圖片回 false（交給一般的貼上）。
+    /// 回應中不能加入：剪貼簿是圖片時顯示說明並回 true（不要把圖片當文字貼上，也不要沒反應，FX-22）。
+    /// </summary>
     public async Task<bool> PasteImageAsync()
     {
-        if (!CanChange || await _clipboard.TryGetImageAsync() is not { } image)
+        if (_conversationId is null)
+            return false;
+        if (IsLocked)
+        {
+            if (await _clipboard.TryGetImageAsync() is null)
+                return false;
+            Error = null;
+            Notice = Strings.Context_PasteImageWhileResponding;
+            return true;
+        }
+        if (await _clipboard.TryGetImageAsync() is not { } image)
             return false;
 
         string? path;

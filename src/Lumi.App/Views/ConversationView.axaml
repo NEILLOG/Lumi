@@ -42,6 +42,13 @@
     <Style Selector="Button.message-action">
       <Setter Property="VerticalContentAlignment" Value="Center" />
     </Style>
+    <!-- 使用者訊息的「編輯」動作列（FT-04）：平常 Opacity 0，滑鼠移到這則上或焦點在裡面時 1（不用 IsVisible，避免版面跳動） -->
+    <Style Selector="StackPanel.user-actions">
+      <Setter Property="Opacity" Value="0" />
+    </Style>
+    <Style Selector="Panel.message-row:pointerover StackPanel.user-actions, Panel.message-row:focus-within StackPanel.user-actions">
+      <Setter Property="Opacity" Value="1" />
+    </Style>
 
     <!--
       訊息寬度（RWD原則 3.3、計畫「工作台結構」）：FractionWidthLimiter 取「對話區內容寬度 × Fraction」與 MaxPixels 較小者。
@@ -310,7 +317,7 @@
               </ctl:FractionWidthLimiter>
             </DataTemplate>
             <DataTemplate DataType="vm:MessageViewModel" x:DataType="vm:MessageViewModel">
-              <Panel>
+              <Panel Classes="message-row">
                 <!-- 使用者：靠右；上方是「你」與時間，再來是送出當時帶的檔案、資料夾、圖片 chip，最後是 UserBubble 底色的氣泡 -->
                 <ctl:FractionWidthLimiter Classes="user" IsVisible="{Binding IsUser}">
                 <StackPanel HorizontalAlignment="Right" Spacing="8">
@@ -348,7 +355,7 @@
                     </ItemsControl.ItemTemplate>
                   </ItemsControl>
                   <Border HorizontalAlignment="Right" Padding="16,12" CornerRadius="{StaticResource LumiRadiusCard}"
-                          Background="{DynamicResource LumiUserBubbleBrush}">
+                          Background="{DynamicResource LumiUserBubbleBrush}" IsVisible="{Binding !IsEditing}">
                     <!-- 長的 prompt 預設收合成前幾行（MaxLines=0 是不限制），下方「顯示全部／收合」切換 -->
                     <StackPanel Spacing="4">
                       <ctl:EmojiTextBlock Text="{Binding Text}" TextWrapping="Wrap" MaxLines="{Binding UserTextMaxLines}" TextTrimming="CharacterEllipsis"
@@ -357,6 +364,35 @@
                               Content="{Binding UserTextToggleText}" Command="{Binding ToggleUserTextCommand}" />
                     </StackPanel>
                   </Border>
+
+                  <!-- 使用者動作列：「編輯」（氣泡下方、靠右，與氣泡間距 4）；停用時 Tooltip 寫出原因（回應中等） -->
+                  <StackPanel Classes="user-actions" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,4,0,0"
+                              IsVisible="{Binding ShowUserActions}">
+                    <Button Classes="tertiary small message-action"
+                            Command="{Binding $parent[views:ConversationView].((vm:WorkbenchViewModel)DataContext).StartEditCommand}" CommandParameter="{Binding}"
+                            ToolTip.Tip="{Binding $parent[views:ConversationView].((vm:WorkbenchViewModel)DataContext).EditTip}" ToolTip.ShowOnDisabled="True"
+                            AutomationProperties.Name="{x:Static res:Strings.Message_Edit}">
+                      <StackPanel Orientation="Horizontal" Spacing="4">
+                        <ctl:LumiIcon Data="{StaticResource LumiIconPencil}" Size="14" />
+                        <TextBlock Classes="action-label" Text="{x:Static res:Strings.Message_Edit}" VerticalAlignment="Center" />
+                      </StackPanel>
+                    </Button>
+                  </StackPanel>
+
+                  <!-- 原地編輯（FT-04）：氣泡換成多行輸入框，寬度同氣泡；下方靠右「取消」「重新送出」。Enter 送出、Shift+Enter 換行、Esc 取消（見 code-behind） -->
+                  <StackPanel Spacing="8" HorizontalAlignment="Stretch" IsVisible="{Binding IsEditing}">
+                    <TextBox Classes="message-edit" Text="{Binding EditText, Mode=TwoWay}" AcceptsReturn="True" TextWrapping="Wrap" IsVisible="{Binding IsEditing}"
+                             MinHeight="64" MaxHeight="240" HorizontalAlignment="Stretch"
+                             AutomationProperties.Name="{x:Static res:Strings.Message_EditBoxName}" />
+                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
+                      <Button Classes="tertiary"
+                              Command="{Binding $parent[views:ConversationView].((vm:WorkbenchViewModel)DataContext).CancelEditCommand}" CommandParameter="{Binding}"
+                              Content="{x:Static res:Strings.Message_EditCancel}" />
+                      <Button Classes="primary"
+                              Command="{Binding $parent[views:ConversationView].((vm:WorkbenchViewModel)DataContext).ResendEditedCommand}" CommandParameter="{Binding}"
+                              Content="{x:Static res:Strings.Message_EditResend}" />
+                    </StackPanel>
+                  </StackPanel>
                 </StackPanel>
                 </ctl:FractionWidthLimiter>
 
@@ -494,8 +530,14 @@
         <!-- 停止列（FX-07）：回應還沒有任何內容就按了停止，空的回答不存檔；不是錯誤，用一般的淡色文字，不用警告色 -->
         <Grid x:Name="StoppedRow" IsVisible="{Binding IsStoppedWithoutReply}" ColumnDefinitions="*,Auto">
           <TextBlock Text="{x:Static res:Strings.Workbench_Stopped}" Classes="muted" VerticalAlignment="Center" />
-          <Button x:Name="StoppedRetryButton" Grid.Column="1" Classes="secondary" Margin="12,0,0,0" VerticalAlignment="Center"
-                  Content="{x:Static res:Strings.Workbench_Retry}" Command="{Binding RetryCommand}" />
+          <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" Margin="12,0,0,0" VerticalAlignment="Center">
+            <!-- 編輯最後一則使用者訊息（FT-04）：沒有參數，由 WorkbenchViewModel 用最後一則使用者訊息 -->
+            <Button x:Name="StoppedEditButton" Classes="tertiary small" VerticalAlignment="Center"
+                    Content="{x:Static res:Strings.Message_Edit}" Command="{Binding StartEditCommand}"
+                    ToolTip.Tip="{Binding EditTip}" ToolTip.ShowOnDisabled="True" />
+            <Button x:Name="StoppedRetryButton" Classes="secondary" VerticalAlignment="Center"
+                    Content="{x:Static res:Strings.Workbench_Retry}" Command="{Binding RetryCommand}" />
+          </StackPanel>
         </Grid>
 
         <!-- 錯誤列：原因 + 對話內容已保留 + 重試（ui-spec 第 3 節） -->

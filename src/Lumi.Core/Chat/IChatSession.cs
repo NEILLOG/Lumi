@@ -1,10 +1,11 @@
 namespace Lumi.Core.Chat;
 
-public enum ChatRunKind { Send, Retry, Regenerate }
+/// <summary>一輪回應的種類。<see cref="Edit"/> 是編輯後重送（FT-04），<see cref="RunStartedArgs.UserText"/> 是新的文字。</summary>
+public enum ChatRunKind { Send, Retry, Regenerate, Edit }
 
 public sealed record ConversationChangedArgs(Conversation Conversation);
 
-/// <summary><paramref name="UserText"/> 只有 <see cref="ChatRunKind.Send"/> 有值。</summary>
+/// <summary><paramref name="UserText"/> 只有 <see cref="ChatRunKind.Send"/> 與 <see cref="ChatRunKind.Edit"/> 有值。</summary>
 public sealed record RunStartedArgs(string ConversationId, ChatMode Mode, ChatRunKind Kind, string? UserText);
 
 /// <summary>一輪回應的結局。<see cref="Failure"/> 與 <see cref="Unexpected"/> 不會同時出現；被使用者停止時兩者都沒有。</summary>
@@ -69,6 +70,13 @@ public interface IChatSession
 
     /// <summary>移除最後一輪助理回應後再要一次（畫面上的移除由觀察者在 <see cref="RunStarted"/> 做）。</summary>
     Task<ChatRunResult> RegenerateAsync(CancellationToken ct = default);
+
+    /// <summary>
+    /// 編輯後重送（FT-04）：移除第 <paramref name="userMessageIndex"/> 則使用者訊息（從 0 起算，依存檔順序）和之後的所有訊息，
+    /// 再用 <paramref name="text"/> 照一般送出的流程送出。預設不支援。
+    /// </summary>
+    Task<ChatRunResult> EditAndResendAsync(int userMessageIndex, string text, CancellationToken ct = default) =>
+        throw new NotSupportedException();
 
     /// <summary>
     /// 手動整理上下文（M22）：直接做摘要（第二層），不看門檻。整理期間 <see cref="IsResponding"/> 為 true（不能送出、重試或重新產生），

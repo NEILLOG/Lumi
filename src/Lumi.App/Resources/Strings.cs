@@ -225,6 +225,7 @@ public static class Strings
     public static string Context_RemovedSentNote => Get(nameof(Context_RemovedSentNote));
     public static string Context_NotFoundFormat => Get(nameof(Context_NotFoundFormat));
     public static string Context_PastedImageName => Get(nameof(Context_PastedImageName));
+    public static string Context_PasteImageWhileResponding => Get(nameof(Context_PasteImageWhileResponding));
     public static string Composer_SendHint => Get(nameof(Composer_SendHint));
     public static string Composer_RespondingHint => Get(nameof(Composer_RespondingHint));
     public static string Composer_AddBlocked => Get(nameof(Composer_AddBlocked));
@@ -1464,4 +1465,26 @@ public static class Strings
     public static string Sprite_DismissError => Get(nameof(Sprite_DismissError));
     public static string Markdown_CopyTable => Get(nameof(Markdown_CopyTable));
     public static string Markdown_CopyTableTip => Get(nameof(Markdown_CopyTableTip));
+    public static string Message_Edit => Get(nameof(Message_Edit));
+    public static string Message_EditTip => Get(nameof(Message_EditTip));
+    public static string Message_EditDisabledResponding => Get(nameof(Message_EditDisabledResponding));
+    public static string Message_EditBoxName => Get(nameof(Message_EditBoxName));
+    public static string Message_EditCancel => Get(nameof(Message_EditCancel));
+    public static string Message_EditResend => Get(nameof(Message_EditResend));
+    public static string Message_EditConfirm => Get(nameof(Message_EditConfirm));
+    public static string Message_EditConfirmButton => Get(nameof(Message_EditConfirmButton));
+    public static string Message_EditFailed => Get(nameof(Message_EditFailed));
+    public static string Question_Title => Get(nameof(Question_Title));
+    public static string Question_MultiHint => Get(nameof(Question_MultiHint));
+    public static string Question_Other => Get(nameof(Question_Other));
+    public static string Question_OtherPlaceholder => Get(nameof(Question_OtherPlaceholder));
+    public static string Question_Submit => Get(nameof(Question_Submit));
+    public static string Question_Skip => Get(nameof(Question_Skip));
+    public static string Question_TypingHint => Get(nameof(Question_TypingHint));
+    public static string Question_Skipped => Get(nameof(Question_Skipped));
+    public static string History_Pin => Get(nameof(History_Pin));
+    public static string History_Unpin => Get(nameof(History_Unpin));
+    public static string History_GroupPinned => Get(nameof(History_GroupPinned));
+    public static string History_PinnedTip => Get(nameof(History_PinnedTip));
+    public static string History_PinFailed => Get(nameof(History_PinFailed));
 }

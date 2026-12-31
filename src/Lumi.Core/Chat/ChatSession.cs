@@ -106,6 +106,9 @@ public sealed class ChatSession : IChatSession
     public Task<ChatRunResult> RegenerateAsync(CancellationToken ct = default) =>
         RunAsync(ChatRunKind.Regenerate, null, ct, (id, mode, token) => _conversations.RegenerateAsync(id, token, mode));
 
+    public Task<ChatRunResult> EditAndResendAsync(int userMessageIndex, string text, CancellationToken ct = default) =>
+        RunAsync(ChatRunKind.Edit, text, ct, (id, mode, token) => _conversations.EditAndResendAsync(id, userMessageIndex, text, token, mode));
+
     public async Task<CompactionResult> CompactAsync(CancellationToken ct = default)
     {
         var conversationId = ConversationId ?? throw new InvalidOperationException("還沒有載入任何對話。");

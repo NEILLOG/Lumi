@@ -6,6 +6,7 @@ internal sealed class InMemoryConversationStore : IConversationStore
 {
     private readonly Dictionary<string, Conversation> _conversations = [];
     private readonly Dictionary<string, List<ChatMessage>> _messages = [];
+    private readonly Dictionary<string, DateTimeOffset> _pinned = [];
     private readonly Dictionary<string, string> _systemPrompts = [];
     private readonly Dictionary<string, string> _toolSnapshots = [];
     private readonly Dictionary<string, List<(CompactionRecord Record, int AtSeq)>> _compactions = [];
@@ -46,7 +47,7 @@ internal sealed class InMemoryConversationStore : IConversationStore
                 .Where(c => before is null || c.UpdatedAt < before.UpdatedAt
                             || (c.UpdatedAt == before.UpdatedAt && string.CompareOrdinal(c.Id, before.Id) < 0))
                 .OrderByDescending(c => c.UpdatedAt).ThenByDescending(c => c.Id, StringComparer.Ordinal)
-                .Take(limit).ToList());
+                .Take(limit).Select(WithPin).ToList());
     }
 
     public Task<IReadOnlyList<ConversationInventoryItem>> ListInventoryAsync(CancellationToken ct = default)
@@ -86,7 +87,7 @@ internal sealed class InMemoryConversationStore : IConversationStore
                     .FirstOrDefault(t => t.Contains(text, StringComparison.OrdinalIgnoreCase));
                 if (matched is null && !conversation.Title.Contains(text, StringComparison.OrdinalIgnoreCase))
                     continue;
-                hits.Add(new ConversationSearchHit(conversation, matched is null ? "" : SearchSnippet.Create(matched, text)));
+                hits.Add(new ConversationSearchHit(WithPin(conversation), matched is null ? "" : SearchSnippet.Create(matched, text)));
                 if (hits.Count >= limit)
                     break;
             }
@@ -195,6 +196,37 @@ internal sealed class InMemoryConversationStore : IConversationStore
         }
         return Task.CompletedTask;
     }
+
+    public Task<IReadOnlyList<Conversation>> ListPinnedAsync(CancellationToken ct = default)
+    {
+        lock (_lock)
+        {
+            return Task.FromResult<IReadOnlyList<Conversation>>(_conversations.Values
+                .Where(c => c.Kind == ConversationKind.Chat && _pinned.ContainsKey(c.Id) && _messages[c.Id].Count > 0)
+                .OrderByDescending(c => _pinned[c.Id]).ThenByDescending(c => c.Id, StringComparer.Ordinal)
+                .Select(WithPin).ToList());
+        }
+    }
+
+    public Task<bool> SetPinnedAsync(string conversationId, bool pinned, CancellationToken ct = default)
+    {
+        lock (_lock)
+        {
+            if (!_conversations.TryGetValue(conversationId, out var conversation) || conversation.Kind != ConversationKind.Chat)
+                return Task.FromResult(false);
+            if (pinned)
+                _pinned[conversationId] = PinClock?.Invoke() ?? DateTimeOffset.UtcNow;
+            else
+                _pinned.Remove(conversationId);
+            return Task.FromResult(true);
+        }
+    }
+
+    /// <summary>釘選用的時間（測試可以指定，讓釘選順序固定）；null＝現在。</summary>
+    public Func<DateTimeOffset>? PinClock { get; set; }
+
+    private Conversation WithPin(Conversation conversation) =>
+        _pinned.TryGetValue(conversation.Id, out var at) ? conversation with { PinnedAt = at } : conversation;
 
     public Task RenameAsync(string conversationId, string title, CancellationToken ct = default)
     {

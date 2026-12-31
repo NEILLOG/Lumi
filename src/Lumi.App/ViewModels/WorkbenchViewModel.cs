@@ -336,8 +336,8 @@ public partial class WorkbenchViewModel : ObservableObject, IHistoryHost
     private string _inputText = "";
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(ShowSwitchBlockedHint), nameof(CanSwitchModel), nameof(IsViewOnly), nameof(SpriteModeTip), nameof(ModelCapsuleTip), nameof(AddFileTip), nameof(AddFolderTip), nameof(CanCompactAndContinue), nameof(InputEnabled))]
-    [NotifyCanExecuteChangedFor(nameof(SendCommand), nameof(StopCommand), nameof(RetryCommand), nameof(RegenerateCommand), nameof(EnterSpriteModeCommand), nameof(CompactAndContinueCommand))]
+    [NotifyPropertyChangedFor(nameof(ShowSwitchBlockedHint), nameof(CanSwitchModel), nameof(IsViewOnly), nameof(SpriteModeTip), nameof(ModelCapsuleTip), nameof(AddFileTip), nameof(AddFolderTip), nameof(CanCompactAndContinue), nameof(InputEnabled), nameof(EditTip))]
+    [NotifyCanExecuteChangedFor(nameof(SendCommand), nameof(StopCommand), nameof(RetryCommand), nameof(RegenerateCommand), nameof(EnterSpriteModeCommand), nameof(CompactAndContinueCommand), nameof(StartEditCommand), nameof(ResendEditedCommand))]
     private bool _isResponding;
 
     /// <summary>
@@ -476,6 +476,15 @@ public partial class WorkbenchViewModel : ObservableObject, IHistoryHost
     {
         var text = InputText.Trim();
         var conversationId = CurrentConversationId!;
+        // 問題卡等待中直接打字（FT-09 D9）：先結束這一輪（對話迴圈補「已停止」），等收尾做完，
+        // 等待中的問題卡改成「已略過」，再照常送出。一輪回應中間不能插入使用者訊息，所以要先結束這一輪
+        if (IsResponding && IsAwaitingAnswer)
+        {
+            var waiting = _cards.Values.Where(c => c.ShowQuestionConfirm).ToList();
+            await _session.StopAndWaitAsync();
+            foreach (var card in waiting)
+                card.MarkSkipped();
+        }
         _modes?.WorkbenchWillSend();   // 在工作台送出＝切換到工作台模式（小精靈隱藏）
         InputText = "";
         if (Messages.Count == 0)
@@ -492,8 +501,11 @@ public partial class WorkbenchViewModel : ObservableObject, IHistoryHost
             await Context.RefreshAsync();   // 項目已經變成「已帶入」
     }
 
-    private bool CanSend() => !IsResponding && !IsCompacting && !IsVoiceActive && CurrentConversationId is not null && !string.IsNullOrWhiteSpace(InputText)
-        && !IsBranchLocked && !IsBranchFinished;
+    /// <summary>有問題卡等待回答（FT-09）：這時輸入框可以送出（送出＝略過問題卡，見 <see cref="SendAsync"/>）。</summary>
+    public bool IsAwaitingAnswer => _cards.Values.Any(c => c.ShowQuestionConfirm);
+
+    private bool CanSend() => (!IsResponding || IsAwaitingAnswer) && !IsCompacting && !IsVoiceActive && CurrentConversationId is not null
+        && !string.IsNullOrWhiteSpace(InputText) && !IsBranchLocked && !IsBranchFinished;
 
     [RelayCommand(CanExecute = nameof(CanRetry))]
     private Task RetryAsync()
@@ -687,6 +699,15 @@ public partial class WorkbenchViewModel : ObservableObject, IHistoryHost
     {
         if (e.PropertyName == nameof(ToolCardViewModel.ReplyAttachments))
             RefreshMessageState();
+        // 問題卡等待中：輸入框的送出條件改變（FT-09）
+        if (e.PropertyName == nameof(ToolCardViewModel.ShowQuestionConfirm))
+        {
+            OnPropertyChanged(nameof(IsAwaitingAnswer));
+            OnPropertyChanged(nameof(ShowSendButton));
+            OnPropertyChanged(nameof(ShowSendHint));
+            OnPropertyChanged(nameof(ShowStopButton));
+            SendCommand.NotifyCanExecuteChanged();
+        }
     }
 
     /// <summary>回合數、「最後一則助理訊息」旗標（只有它有重新產生）。附件歸屬與停止狀態也在這裡重算（ui-spec 3.1）。</summary>
@@ -747,7 +768,11 @@ public partial class WorkbenchViewModel : ObservableObject, IHistoryHost
     public string MicTip => Voice.DisabledReasonFor(VoiceOrigin.Workbench) ?? Strings.Composer_Mic;
 
     /// <summary>送出鈕與提示文字：語音進行中隱藏（版面不動，不會誤送）。</summary>
-    public bool ShowSendButton => !IsResponding && !IsVoiceActive;
+    /// <summary>送出鍵：沒有回應進行中，或問題卡正在等使用者（直接打字＝略過，FT-09 D9）。</summary>
+    public bool ShowSendButton => (!IsResponding || IsAwaitingAnswer) && !IsVoiceActive;
+
+    /// <summary>停止鍵：回應進行中、而且不是問題卡在等使用者（這時送出鍵取代停止鍵；不想回答可以按卡片的「略過」）。</summary>
+    public bool ShowStopButton => IsResponding && !IsAwaitingAnswer;
 
     public bool ShowSendHint => ShowSendButton;
 
@@ -889,6 +914,7 @@ public partial class WorkbenchViewModel : ObservableObject, IHistoryHost
         OnPropertyChanged(nameof(MicTip));
         OnPropertyChanged(nameof(ShowSendButton));
         OnPropertyChanged(nameof(ShowSendHint));
+        OnPropertyChanged(nameof(ShowStopButton));
         OnPropertyChanged(nameof(VoiceTimeText));
         OnPropertyChanged(nameof(VoiceStatusText));
         OnPropertyChanged(nameof(VoiceLevel));

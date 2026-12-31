@@ -22,8 +22,14 @@ public abstract class ToolBase<TArgs> : ITool where TArgs : class
     /// <summary>卡片標題的「對象」與確認區的影響說明；預設沒有。</summary>
     protected virtual ToolPreview Describe(TArgs args, ToolContext context) => ToolPreview.None;
 
+    /// <summary>
+    /// 參數解析失敗時的預覽；預設沒有（照一般流程詢問，執行時回「參數不正確」）。
+    /// 需要在詢問之前就擋下的工具（例如 <c>ask_user</c>：沒有內容就不該跳問題卡）覆寫，回帶 <see cref="ToolPreview.Rejection"/> 的預覽。
+    /// </summary>
+    protected virtual ToolPreview DescribeInvalid(string error, ToolContext context) => ToolPreview.None;
+
     public ToolPreview Preview(string argumentsJson, ToolContext context) =>
-        TryParse(argumentsJson, out var args, out _) ? Describe(args, context) : ToolPreview.None;
+        TryParse(argumentsJson, out var args, out var error) ? Describe(args, context) : DescribeInvalid(error, context);
 
     public Task<ToolResult> ExecuteAsync(string argumentsJson, ToolContext context, CancellationToken ct)
     {

@@ -10,6 +10,9 @@ public sealed record Conversation(
 
     /// <summary>這則對話有研究本（FT-11）。只有歷史清單的查詢（<c>ListAsync</c>、<c>SearchAsync</c>）會填，其他查詢一律是 false。</summary>
     public bool HasContextNote { get; init; }
+
+    /// <summary>釘選的時間（FT-10）；null＝沒有釘選。只有歷史清單的查詢（<c>ListAsync</c>、<c>SearchAsync</c>、<c>ListPinnedAsync</c>）會填，其他查詢一律是 null。</summary>
+    public DateTimeOffset? PinnedAt { get; init; }
 }
 
 /// <summary>

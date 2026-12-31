@@ -42,7 +42,7 @@ public partial class MessageViewModel : ObservableObject
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasText), nameof(CanCopy), nameof(ShowTypingIndicator), nameof(ShowTypingDots), nameof(ShowActions), nameof(ShowBubble),
-        nameof(IsLongUserText), nameof(UserTextMaxLines))]
+        nameof(IsLongUserText), nameof(UserTextMaxLines), nameof(ShowUserActions))]
     private string _text = "";
 
     /// <summary>收合時顯示的行數。</summary>
@@ -201,6 +201,18 @@ public partial class MessageViewModel : ObservableObject
     public bool ShowActions => IsAttachmentHost
         ? IsLastAssistant && !IsStreaming
         : IsAssistant && !IsStreaming && HasText && !IsFollowedByTools;
+
+    /// <summary>使用者訊息正在原地編輯（FT-04）：氣泡換成編輯框，動作列收起來。</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowUserActions))]
+    private bool _isEditing;
+
+    /// <summary>編輯框裡的文字（開始編輯時從 <see cref="Text"/> 複製，取消或送出後清空）。</summary>
+    [ObservableProperty]
+    private string _editText = "";
+
+    /// <summary>使用者訊息的動作列（「編輯」）：有文字、不在編輯中才顯示。停用的原因由 <c>WorkbenchViewModel.EditTip</c> 說明。</summary>
+    public bool ShowUserActions => IsUser && HasText && !IsEditing;
 
     public string ThinkingTitle => ThinkingSeconds is { } seconds
         ? string.Format(CultureInfo.CurrentCulture, Strings.Workbench_ThinkingWithSeconds, seconds)
